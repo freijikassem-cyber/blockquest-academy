@@ -167,6 +167,16 @@
     nextQuiz: "📝 ابدأ اختبار الوحدة", getCert: "🎓 احصل على شهادتك", projectDone: "اكتمل مشروع الوحدة! 🛠️", finalDone: "اكتمل المشروع النهائي! 🏁",
     certSigned: "مُنشئ الدورة", certNo: "رقم الشهادة", certVerify: "تحقق من هذه الشهادة على",
   });
+  Object.assign(S.en, {
+    codeOpensCourse: "Your class code opens your grade level's course.",
+    notInClass: "Not included in your class", notYourCourse: "Grades {g} is a separate course and is not included in your class. Your course is Grades {mine}. Ask your teacher about joining Grades {g}.",
+    joinSub: "Type the class code from your teacher and your name.",
+  });
+  Object.assign(S.ar, {
+    codeOpensCourse: "رمز صفك يفتح دورة مرحلتك الدراسية.",
+    notInClass: "غير مشمول في صفك", notYourCourse: "الصفوف {g} دورة منفصلة وغير مشمولة في صفك. دورتك هي الصفوف {mine}. اسأل معلمك عن الانضمام إلى الصفوف {g}.",
+    joinSub: "اكتب رمز الصف من معلمك واسمك.",
+  });
   const get = () => { try { return localStorage.getItem("bq_lang") === "ar" ? "ar" : "en"; } catch { return "en"; } };
   let lang = get();
   const listeners = [];

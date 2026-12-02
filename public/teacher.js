@@ -32,22 +32,47 @@
     } catch (err) { $("aerr").textContent = err.message; }
   });
   $("logout").addEventListener("click", async () => { await api("POST", "/api/logout"); bank = null; showAuth(); });
+  let meT = null;
   async function start(me) {
-    $("auth").classList.add("hidden"); $("dash").classList.remove("hidden");
+    meT = me;
+    $("auth").classList.add("hidden");
     $("tname").textContent = me.name; $("tname").classList.remove("hidden"); $("logout").classList.remove("hidden");
+    $("ownerBtn").classList.toggle("hidden", !me.owner);
+    if (me.status !== "approved") {
+      $("dash").classList.add("hidden"); $("pending").classList.remove("hidden");
+      $("pendingText").textContent = me.status === "blocked" ? "This teacher account has been closed. Contact the site owner." : "Thanks for registering! Your teacher account is waiting for approval by the site owner. You can create classes once it is approved.";
+      return;
+    }
+    $("pending").classList.add("hidden"); $("dash").classList.remove("hidden");
     await loadBanks();
     if (banks.length && !bank) openBank(banks[0].id);
+  }
+  // ---------- owner: approve teacher accounts ----------
+  $("ownerBtn").addEventListener("click", ownerPage);
+  async function ownerPage() {
+    const list = await api("GET", "/api/admin/teachers");
+    const box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = `<div class="card" style="max-width:760px;width:100%;max-height:88vh;overflow:auto"><div class="row"><h2 style="margin:0">Teacher accounts</h2><span class="spacer"></span><button class="btn ghost small" data-x>Close</button></div>
+      <p class="muted">New teachers wait here until you approve them. Only approved teachers can create classes and give out class codes.</p>
+      <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Classes</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map((t) => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td>${t.classes}</td><td><b class="${t.status === "approved" ? "ok" : "error"}">${esc(t.status)}</b></td>
+        <td style="white-space:nowrap">${t.status !== "approved" ? `<button class="btn small" data-st="approved" data-id="${t.id}">Approve</button>` : ""}${t.status !== "blocked" && t.email !== meT.email ? ` <button class="btn ghost small" data-st="blocked" data-id="${t.id}">Block</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div></div>`;
+    document.body.appendChild(box);
+    box.querySelector("[data-x]").addEventListener("click", () => box.remove());
+    box.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", async () => { await api("POST", `/api/admin/teachers/${b.dataset.id}`, { status: b.dataset.st }); box.remove(); ownerPage(); }));
   }
 
   // ---------- banks ----------
   async function loadBanks() {
     banks = await api("GET", "/api/banks");
-    $("banks").innerHTML = banks.length ? banks.map((b) => `<button class="bank ${bank && bank.id === b.id ? "active" : ""}" data-id="${b.id}"><b>${esc(b.title)}</b><br><span class="muted">${esc(b.grade || "")} · ${b.student_count} students</span></button>`).join("") : '<p class="muted">No classes yet.</p>';
+    $("banks").innerHTML = banks.length ? banks.map((b) => `<button class="bank ${bank && bank.id === b.id ? "active" : ""}" data-id="${b.id}"><b>${esc(b.title)}</b><br><span class="muted">${esc((window.COURSES.find((c) => c.n === b.course) || {}).name?.en || "")} · ${esc(b.grade || "")} · ${b.student_count} students</span></button>`).join("") : '<p class="muted">No classes yet.</p>';
     $("banks").querySelectorAll(".bank").forEach((el) => el.addEventListener("click", () => openBank(Number(el.dataset.id))));
   }
   $("newBank").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { const b = await api("POST", "/api/banks", { title: $("btitle").value, grade: $("bgrade").value }); $("btitle").value = ""; await loadBanks(); openBank(b.id); }
+    try { const b = await api("POST", "/api/banks", { title: $("btitle").value, course: Number($("bcourse").value) }); $("btitle").value = ""; await loadBanks(); openBank(b.id); }
     catch (err) { alert(err.message); }
   });
   function openBank(id) { bank = banks.find((b) => b.id === id); tab = "report"; editing = null; loadBanks(); render(); }
@@ -211,9 +236,11 @@
 
   // ---------- share ----------
   function paneShare() {
-    const link = `${location.origin}/play?code=${bank.code}`;
+    const C = window.COURSES.find((c) => c.n === bank.course) || window.COURSES[1];
+    const link = `${location.origin}${C.path}?code=${bank.code}`;
     const gc = `https://classroom.google.com/share?url=${encodeURIComponent(link)}&title=${encodeURIComponent("BlockQuest Academy · " + bank.title)}&body=${encodeURIComponent("Class code: " + bank.code)}`;
     $("pane").innerHTML = `<p>Students open the play page and type this class code and their name. The first time, they choose a <b>secret picture</b> (no typing needed), and they tap the same picture every time they come back. If a student forgets it, reset it from their page in the Grade report.</p>
+      <p><b>Course:</b> ${esc(C.name.en)} (Grades ${esc(C.grades)}, ${C.track === "python" ? "Python" : "Blocks"}). Students with this code can only open this grade level's course. For another grade level, create a separate class.</p>
       <div class="code-big">${esc(bank.code)}</div>
       <div class="field" style="margin-top:14px"><label for="link">Direct link</label><div class="row" style="flex-wrap:nowrap"><input id="link" readonly value="${esc(link)}"><button id="copy" class="btn small">Copy</button></div></div>
       <div class="row"><a class="btn teal small" href="${esc(link)}" target="_blank" rel="noopener">Preview as a student</a>
@@ -237,8 +264,9 @@
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   async function paneReport() {
     const r = await api("GET", `/api/banks/${bank.id}/report`);
-    const total = (t) => window.LEVELS[t].length;
-    const quizTotal = (t) => window.COURSES.filter((c) => c.track === t).reduce((n, c) => n + c.units.length, 0);
+    const C = window.COURSES.find((c) => c.n === bank.course);
+    const total = () => C.units.reduce((n, u) => n + u.levels.length + 1, 1);
+    const quizTotal = () => C.units.length;
     const trackName = (t) => (t === "python" ? "Python" : "Blocks");
     $("pane").innerHTML = `<div class="row" style="margin-bottom:12px"><span class="chip">${r.students.length} student entries</span><span class="spacer"></span><button id="refresh" class="btn ghost small">Refresh</button><button id="export" class="btn small">Export CSV</button></div>
       <div class="tablewrap"><table><thead><tr><th>Student</th><th title="Secret picture">🔑</th><th>Track</th><th>Levels</th><th>Quizzes</th><th>Stars</th><th>Gems</th><th>Last active</th><th>Parent code</th><th></th></tr></thead><tbody>
@@ -261,7 +289,7 @@
   const byId = (id) => [...window.LEVELS.blocks, ...window.LEVELS.python].find((l) => l.id === id);
   // one group per unit (levels, unit project, unit quiz), one for each final project, and the AI Lab
   const allLevelLists = () => [
-    ...window.COURSES.flatMap((c) => [
+    ...window.COURSES.filter((c) => !bank || c.n === bank.course).flatMap((c) => [
       ...c.units.map((u, ui) => ({ title: `Grades ${c.grades} · Unit ${ui + 1}: ${u.title.en}`, track: c.track,
         list: [...u.levels.map(byId), byId(u.project), { id: u.quiz, title: "Unit quiz", quiz: true }] })),
       { title: `Grades ${c.grades} · Final project (unlocks the signed certificate)`, track: c.track, list: [byId(c.final)] },

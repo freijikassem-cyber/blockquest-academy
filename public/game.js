@@ -49,22 +49,11 @@
   // each grade band is its own course page (/grades-1-3, /grades-4-6, /grades-7-9)
   const L = (o) => (o && typeof o === "object" ? o[I18N.lang] || o.en : o);
   const pathCourse = window.COURSES.find((c) => location.pathname.replace(/\/$/, "") === c.path);
-  let course = pathCourse || window.COURSES.find((c) => String(c.n) === store.get("bq_course")) || window.COURSES[1];
-  function renderCourseChoices() {
-    $("courseChoices").innerHTML = window.COURSES.map((c) => `<div class="card choice ${c === course ? "selected" : ""}" data-course="${c.n}" tabindex="0">
-      <div class="tag">${esc(T("gradesTag", { g: c.grades }))} · ${c.track === "python" ? "PYTHON" : esc(T("blocksTag"))}</div>
-      <h2 style="margin-top:8px">${esc(L(c.name))}</h2><p class="muted" style="margin:0">${esc(T(c.track === "python" ? "tPyText" : "tBlocksText"))}</p></div>`).join("");
-    $("courseChoices").querySelectorAll(".choice").forEach((el) => {
-      const pick = () => { course = window.COURSES.find((c) => String(c.n) === el.dataset.course); renderCourseChoices(); };
-      el.addEventListener("click", pick);
-      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") pick(); });
-    });
-  }
+  let course = pathCourse || window.COURSES[1];
   async function join(code, name, trk, pic) {
     const r = await api("/api/play/join", { code, name, track: trk, pic });
     if (r.needPic) return askPic(r.needPic, code, name, trk);
     me = r;
-    if (course.track !== me.track) course = window.COURSES.find((c) => c.track === me.track);
     store.set("bq_token", me.token); store.set("bq_code", code); store.set("bq_name", name); if (pic) store.set("bq_pic", pic);
     $("jpic").classList.add("hidden"); $("jform").classList.remove("hidden");
     enter();
@@ -85,7 +74,7 @@
   $("picBack").addEventListener("click", () => { $("jpic").classList.add("hidden"); $("jform").classList.remove("hidden"); });
   $("jgo").addEventListener("click", async () => {
     $("jerr").textContent = "";
-    try { await join($("jcode").value.trim().toUpperCase(), $("jname").value.trim(), course.track); }
+    try { await join($("jcode").value.trim().toUpperCase(), $("jname").value.trim()); }
     catch (e) { $("jerr").textContent = e.message; }
   });
   $("jname").addEventListener("keydown", (e) => { if (e.key === "Enter") $("jgo").click(); });
@@ -94,24 +83,14 @@
   $("watch").addEventListener("click", () => playIntro());
   I18N.onChange(() => {
     if (!me) return;
-    if (screen === "join") renderCourseChoices();
     if (screen === "map") showMap();
     else if (screen === "game") { show("game"); intro(); setWorkTitle(); updateCounter(); }
   });
   $("mapBtn").addEventListener("click", () => { stopRun(); project = null; showMap(); });
-  // move to another course page; Python courses use the student's Python record, block courses their blocks record
-  async function goCourse(c) {
-    course = c; store.set("bq_course", String(c.n));
-    history.replaceState(null, "", c.path);
-    if (me && c.track !== me.track) {
-      try { await join(store.get("bq_code"), me.name, c.track, store.get("bq_pic") || undefined); } catch (e) { alert(e.message); }
-    } else if (me) enter();
-  }
   function showJoin() {
     const p = new URLSearchParams(location.search);
     $("jcode").value = p.get("code") || store.get("bq_code") || "";
     $("jname").value = store.get("bq_name") || "";
-    renderCourseChoices();
     show("join");
   }
   const byId = (id) => [...window.LEVELS.blocks, ...window.LEVELS.python].find((l) => l.id === id);
@@ -126,9 +105,11 @@
     return out;
   }
   let items = [];
+  let wrongCourse = null; // a course page the student's class does not include
   function enter() {
-    if (course.track !== me.track) course = (pathCourse?.track === me.track && pathCourse) || window.COURSES.find((c) => String(c.n) === store.get("bq_course") && c.track === me.track) || window.COURSES.find((c) => c.track === me.track);
-    store.set("bq_course", String(course.n));
+    // the class code decides the course: each grade level is bought separately
+    course = window.COURSES.find((c) => c.n === me.course) || window.COURSES.find((c) => c.track === me.track);
+    wrongCourse = pathCourse && pathCourse !== course ? pathCourse : null;
     if (location.pathname !== course.path) history.replaceState(null, "", course.path);
     items = courseItems(course);
     levels = items.filter((it) => it.kind !== "quiz").map((it) => byId(it.id));
@@ -146,8 +127,9 @@
     $("mapDone").textContent = T("courseDone", { a: doneCount, b: items.length });
     $("mapBar").style.width = Math.round((doneCount / items.length) * 100) + "%";
     $("mapSub").textContent = `${me.bankTitle}${me.teacher ? " · " + me.teacher : ""}`;
-    $("courseNav").innerHTML = window.COURSES.map((c) => `<button class="btn ${c === course ? "" : "ghost"} small" data-go="${c.n}">${esc(T("gradesTag", { g: c.grades }))}</button>`).join("");
-    $("courseNav").querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goCourse(window.COURSES.find((c) => String(c.n) === b.dataset.go))));
+    $("courseNav").innerHTML = window.COURSES.map((c) => c === course ? `<span class="btn small">${esc(T("gradesTag", { g: c.grades }))}</span>`
+      : `<button class="btn ghost small locked-course" data-other="${c.n}" title="${esc(T("notInClass"))}">🔒 ${esc(T("gradesTag", { g: c.grades }))}</button>`).join("");
+    $("courseNav").querySelectorAll("[data-other]").forEach((b) => b.addEventListener("click", () => { wrongCourse = window.COURSES.find((c) => String(c.n) === b.dataset.other); showMap(); }));
     const locked = new Set(me.locked || []);
     let open = true;
     const card = (it) => {
@@ -159,7 +141,9 @@
       const icon = it.kind === "project" ? "🛠️" : it.kind === "final" ? "🏁" : i + 1;
       return `<button class="level ${it.kind}" data-i="${i}" ${enabled ? "" : "disabled"} ${held ? `title="${esc(T("lockedByTeacher"))}"` : ""}><div class="num">${icon}</div><b>${esc(LV("title", l))}</b><div class="stars">${enabled ? starsHtml(stars) : lock}</div></button>`;
     };
-    let html = course.units.map((u, ui) => {
+    let html = wrongCourse ? `<div class="bubble bad" style="margin-bottom:14px">🔒 ${esc(T("notYourCourse", { g: wrongCourse.grades, mine: course.grades }))}</div>` : "";
+    wrongCourse = null;
+    html += course.units.map((u, ui) => {
       const unitItems = items.filter((it) => it.unit === ui), d = unitItems.filter((it) => isDone(it.id)).length;
       return `<div class="unit"><div class="stage-head"><h2>${esc(T("unit", { n: ui + 1 }))} · ${esc(L(u.title))}</h2><span class="chip" dir="ltr">${d} / ${unitItems.length}</span></div>
         <div class="levels">${unitItems.map(card).join("")}</div></div>`;
@@ -625,7 +609,7 @@
     if (token && (!urlCode || urlCode.toUpperCase() === store.get("bq_code"))) {
       try { me = await api("/api/play/state?token=" + token); } catch { store.del("bq_token"); me = null; }
       // opening a course page of the other track (e.g. /grades-7-9 while on blocks) switches the student's record
-      if (me) return pathCourse && pathCourse.track !== me.track ? goCourse(pathCourse) : enter();
+      if (me) return enter();
     }
     showJoin();
   })();

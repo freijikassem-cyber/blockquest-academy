@@ -4,12 +4,30 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
+import vm from "node:vm";
+import fs from "node:fs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4173;
 const db = await openDb({ url: process.env.DATABASE_URL, password: process.env.DB_PASSWORD, dir: process.env.DATA_DIR || path.join(here, "data") });
 console.log("database:", db.kind);
 const get = db.get, all = db.all, run = db.run;
+
+// ---------- courses: each class is for ONE grade-level course (paid separately) ----------
+const shared = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(here, "public", "levels.js"), "utf8"), shared);
+vm.runInNewContext(fs.readFileSync(path.join(here, "public", "ai.js"), "utf8").replace(/window\.I18N\.lang/g, '"en"'), { window: shared.window, document: {} });
+const COURSES = shared.window.COURSES;
+const AI_IDS = (shared.window.AI_LEVELS || []).map((a) => a.id);
+const courseOf = (n) => COURSES.find((c) => c.n === Number(n));
+// everything a student in this course may play: its levels, projects, quizzes, final project, plus the AI Lab
+const courseIds = (n) => { const c = courseOf(n); return new Set(c ? [...c.units.flatMap((u) => [...u.levels, u.project, u.quiz]), c.final, ...AI_IDS] : AI_IDS); };
+const gradeToCourse = (g) => { const m = String(g || "").match(/(\d)/); const n = m ? Number(m[1]) : 0; return n >= 7 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 2; };
+for (const b of await all("SELECT id, grade FROM banks WHERE course IS NULL")) await run("UPDATE banks SET course=? WHERE id=?", gradeToCourse(b.grade), b.id);
+// teacher accounts: the owner(s) approve new teachers. OWNER_EMAILS = comma-separated list (set on the server).
+const OWNERS = String(process.env.OWNER_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+const DEV = process.env.NODE_ENV !== "production";
+const isOwner = (email) => OWNERS.includes(String(email).toLowerCase());
 
 const PKEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // picture passwords for young students (the same list is in public/game.js)
@@ -53,11 +71,21 @@ function setSession(res, token) {
 }
 async function auth(req, res, next) {
   const t = cookie(req, "bq_session");
-  const row = t && await get("SELECT t.id, t.name, t.email FROM sessions s JOIN teachers t ON t.id=s.teacher_id WHERE s.token=?", t);
+  const row = t && await get("SELECT t.id, t.name, t.email, t.status FROM sessions s JOIN teachers t ON t.id=s.teacher_id WHERE s.token=?", t);
   if (!row) return res.status(401).json({ error: "Please sign in." });
+  row.owner = isOwner(row.email);
+  if (row.owner && row.status !== "approved") { row.status = "approved"; await run("UPDATE teachers SET status='approved' WHERE id=?", row.id); }
   req.teacher = row;
   next();
 }
+// classes can only be used by approved teachers
+async function approved(req, res, next) {
+  await auth(req, res, () => {
+    if (req.teacher.status !== "approved") return res.status(403).json({ error: "Your teacher account is waiting for approval.", pending: true });
+    next();
+  });
+}
+function ownerOnly(req, res, next) { if (!req.teacher.owner) return res.status(403).json({ error: "Only the site owner can do this." }); next(); }
 async function ownBank(req, res) {
   const bank = await get("SELECT * FROM banks WHERE id=? AND teacher_id=?", Number(req.params.id), req.teacher.id);
   if (!bank) res.status(404).json({ error: "Question bank not found." });
@@ -89,11 +117,12 @@ app.post("/api/register", async (req, res) => {
   if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
   if (await get("SELECT 1 FROM teachers WHERE email=?", email)) return res.status(409).json({ error: "That email is already registered. Sign in instead." });
   const salt = crypto.randomBytes(16).toString("hex");
-  const r = await get("INSERT INTO teachers(name,email,pass_hash,salt) VALUES(?,?,?,?) RETURNING id", name, email, hashPw(password, salt), salt);
+  const status = isOwner(email) || DEV ? "approved" : "pending";
+  const r = await get("INSERT INTO teachers(name,email,pass_hash,salt,status) VALUES(?,?,?,?,?) RETURNING id", name, email, hashPw(password, salt), salt, status);
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, r.id);
   setSession(res, token);
-  res.json({ name, email });
+  res.json({ name, email, status, owner: isOwner(email) });
 });
 app.post("/api/login", async (req, res) => {
   if (limited("login:" + req.ip, 10, 60000)) return res.status(429).json({ error: "Too many attempts. Wait a minute." });
@@ -104,7 +133,7 @@ app.post("/api/login", async (req, res) => {
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
   setSession(res, token);
-  res.json({ name: t.name, email: t.email });
+  res.json({ name: t.name, email: t.email, status: isOwner(t.email) ? "approved" : t.status, owner: isOwner(t.email) });
 });
 app.post("/api/logout", async (req, res) => {
   const t = cookie(req, "bq_session");
@@ -113,20 +142,33 @@ app.post("/api/logout", async (req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/me", auth, async (req, res) => res.json(req.teacher));
+// owner: approve or refuse teacher accounts
+app.get("/api/admin/teachers", auth, ownerOnly, async (req, res) => {
+  res.json(await all(`SELECT t.id, t.name, t.email, t.status, t.created, (SELECT COUNT(*) FROM banks WHERE teacher_id=t.id) AS classes FROM teachers t ORDER BY t.status='pending' DESC, t.id DESC`));
+});
+app.post("/api/admin/teachers/:tid", auth, ownerOnly, async (req, res) => {
+  const status = ["approved", "pending", "blocked"].includes(req.body.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ error: "Bad status." });
+  await run("UPDATE teachers SET status=? WHERE id=?", status, Number(req.params.tid));
+  if (status !== "approved") await run("DELETE FROM sessions WHERE teacher_id=?", Number(req.params.tid));
+  res.json({ ok: true });
+});
 
 // ---------- question banks ----------
-app.get("/api/banks", auth, async (req, res) => {
+app.get("/api/banks", approved, async (req, res) => {
   res.json(await all(`SELECT b.*, (SELECT COUNT(*) FROM questions WHERE bank_id=b.id) AS question_count,
     (SELECT COUNT(DISTINCT name) FROM students WHERE bank_id=b.id) AS student_count
     FROM banks b WHERE teacher_id=? ORDER BY b.id DESC`, req.teacher.id));
 });
-app.post("/api/banks", auth, async (req, res) => {
+app.post("/api/banks", approved, async (req, res) => {
   const title = String(req.body.title || "").trim().slice(0, 120);
   if (!title) return res.status(400).json({ error: "Give the bank a title." });
-  const r = await get("INSERT INTO banks(teacher_id,title,grade,code) VALUES(?,?,?,?) RETURNING id", req.teacher.id, title, String(req.body.grade || "").slice(0, 30), await newCode());
+  const c = courseOf(req.body.course);
+  if (!c) return res.status(400).json({ error: "Choose the grade level (course) for this class." });
+  const r = await get("INSERT INTO banks(teacher_id,title,grade,code,course) VALUES(?,?,?,?,?) RETURNING id", req.teacher.id, title, "Grades " + c.grades, await newCode(), c.n);
   res.json(await get("SELECT * FROM banks WHERE id=?", r.id));
 });
-app.put("/api/banks/:id", auth, async (req, res) => {
+app.put("/api/banks/:id", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   const title = String(req.body.title ?? bank.title).trim().slice(0, 120) || bank.title;
   const grade = String(req.body.grade ?? bank.grade).slice(0, 30);
@@ -135,16 +177,16 @@ app.put("/api/banks/:id", auth, async (req, res) => {
   await run("UPDATE banks SET title=?, grade=?, shared=?, locked=? WHERE id=?", title, grade, shared, locked, bank.id);
   res.json(await get("SELECT * FROM banks WHERE id=?", bank.id));
 });
-app.delete("/api/banks/:id", auth, async (req, res) => {
+app.delete("/api/banks/:id", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   await run("DELETE FROM banks WHERE id=?", bank.id);
   res.json({ ok: true });
 });
-app.get("/api/banks/:id/questions", auth, async (req, res) => {
+app.get("/api/banks/:id/questions", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   res.json((await all("SELECT id,text,options,answer FROM questions WHERE bank_id=? ORDER BY id", bank.id)).map((r) => ({ ...r, options: JSON.parse(r.options) })));
 });
-app.post("/api/banks/:id/questions", auth, async (req, res) => {
+app.post("/api/banks/:id/questions", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   const list = Array.isArray(req.body.questions) ? req.body.questions : [req.body];
   let added = 0, skipped = 0;
@@ -156,7 +198,7 @@ app.post("/api/banks/:id/questions", auth, async (req, res) => {
   }
   res.json({ added, skipped });
 });
-app.put("/api/questions/:qid", auth, async (req, res) => {
+app.put("/api/questions/:qid", approved, async (req, res) => {
   const row = await get("SELECT q.id FROM questions q JOIN banks b ON b.id=q.bank_id WHERE q.id=? AND b.teacher_id=?", Number(req.params.qid), req.teacher.id);
   if (!row) return res.status(404).json({ error: "Question not found." });
   const c = cleanQuestion(req.body);
@@ -164,7 +206,7 @@ app.put("/api/questions/:qid", auth, async (req, res) => {
   await run("UPDATE questions SET text=?, options=?, answer=? WHERE id=?", c.text, JSON.stringify(c.options), c.answer, row.id);
   res.json({ ok: true });
 });
-app.delete("/api/questions/:qid", auth, async (req, res) => {
+app.delete("/api/questions/:qid", approved, async (req, res) => {
   const row = await get("SELECT q.id FROM questions q JOIN banks b ON b.id=q.bank_id WHERE q.id=? AND b.teacher_id=?", Number(req.params.qid), req.teacher.id);
   if (!row) return res.status(404).json({ error: "Question not found." });
   await run("DELETE FROM questions WHERE id=?", row.id);
@@ -233,7 +275,7 @@ async function generateWithClaude(text, count, grade) {
 }
 
 const MAX_MATERIAL = 300000;
-app.post("/api/generate", auth, async (req, res) => {
+app.post("/api/generate", approved, async (req, res) => {
   const text = String(req.body.text || "").trim();
   const count = Math.min(Math.max(Number(req.body.count) || 10, 1), 40);
   if (text.length < 40) return res.status(400).json({ error: "I couldn't find enough text in that file." });
@@ -255,7 +297,7 @@ app.post("/api/generate", auth, async (req, res) => {
 });
 
 // ---------- report ----------
-app.get("/api/banks/:id/report", auth, async (req, res) => {
+app.get("/api/banks/:id/report", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   for (const st of await all("SELECT * FROM students WHERE bank_id=? AND pkey IS NULL", bank.id)) await pkeyFor(st);
   const students = await all(`SELECT s.id, s.name, s.track, s.gems, s.last_seen, s.pkey, s.pic,
@@ -277,7 +319,7 @@ async function ownStudent(req, res) {
   return row;
 }
 // everything about one student for the teacher: levels with stars, runs and their latest code, and their projects
-app.get("/api/students/:sid", auth, async (req, res) => {
+app.get("/api/students/:sid", approved, async (req, res) => {
   const s = await ownStudent(req, res); if (!s) return;
   const levels = {};
   for (const r of await all("SELECT level_id, stars, at FROM progress WHERE student_id=?", s.id)) levels[r.level_id] = { stars: r.stars, at: r.at };
@@ -285,12 +327,12 @@ app.get("/api/students/:sid", auth, async (req, res) => {
   const projects = await all("SELECT title, share, track, updated FROM projects WHERE student_id=? ORDER BY updated DESC", s.id);
   res.json({ id: s.id, name: s.name, track: s.track, gems: s.gems, pic: s.pic, pkey: s.pkey, levels, projects });
 });
-app.post("/api/students/:sid/reset-picture", auth, async (req, res) => {
+app.post("/api/students/:sid/reset-picture", approved, async (req, res) => {
   const s = await ownStudent(req, res); if (!s) return;
   await run("UPDATE students SET pic=NULL WHERE bank_id=? AND lower(name)=lower(?)", s.bank_id, s.name);
   res.json({ ok: true });
 });
-app.delete("/api/students/:sid", auth, async (req, res) => {
+app.delete("/api/students/:sid", approved, async (req, res) => {
   const row = await get("SELECT s.id FROM students s JOIN banks b ON b.id=s.bank_id WHERE s.id=? AND b.teacher_id=?", Number(req.params.sid), req.teacher.id);
   if (!row) return res.status(404).json({ error: "Student not found." });
   await run("DELETE FROM students WHERE id=?", row.id);
@@ -298,6 +340,13 @@ app.delete("/api/students/:sid", auth, async (req, res) => {
 });
 
 // ---------- student play ----------
+// may this student save results for this level? (only levels of their class's course, plus the AI Lab)
+async function inCourse(s, levelId, res) {
+  const b = await get("SELECT course FROM banks WHERE id=?", s.bank_id);
+  if (courseIds(b?.course).has(levelId)) return true;
+  res.status(403).json({ error: "This level is not part of your class's course." });
+  return false;
+}
 async function student(req, res) {
   const s = await get("SELECT * FROM students WHERE token=?", String(req.body?.token || req.query.token || ""));
   if (!s) { res.status(401).json({ error: "Join again with your class code." }); return null; }
@@ -305,17 +354,17 @@ async function student(req, res) {
   return s;
 }
 async function playState(s) {
-  const bank = await get("SELECT title, grade, locked FROM banks WHERE id=?", s.bank_id);
+  const bank = await get("SELECT title, grade, locked, course FROM banks WHERE id=?", s.bank_id);
   const teacher = await get("SELECT t.name FROM teachers t JOIN banks b ON b.teacher_id=t.id WHERE b.id=?", s.bank_id);
   const progress = Object.fromEntries((await all("SELECT level_id, stars FROM progress WHERE student_id=?", s.id)).map((r) => [r.level_id, r.stars]));
-  return { token: s.token, pkey: await pkeyFor(s), name: s.name, track: s.track, gems: s.gems, bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", progress, locked: parseList(bank.locked) };
+  return { token: s.token, pkey: await pkeyFor(s), name: s.name, track: s.track, gems: s.gems, bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", progress, locked: parseList(bank.locked), course: bank.course };
 }
 app.post("/api/play/join", async (req, res) => {
   if (limited("join:" + req.ip, 30, 60000)) return res.status(429).json({ error: "Too many tries. Wait a minute." });
   const code = String(req.body.code || "").trim().toUpperCase();
   const name = String(req.body.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
-  const track = req.body.track === "python" ? "python" : "blocks";
   const bank = await get("SELECT * FROM banks WHERE code=?", code);
+  const track = courseOf(bank?.course)?.track || "blocks"; // the class's course decides blocks or Python
   if (!bank || !bank.shared) return res.status(404).json({ error: "That class code doesn't work. Check it with your teacher." });
   if (name.length < 2) return res.status(400).json({ error: "Type your name." });
   // picture password: one secret picture per student name in this class (shared by their blocks and Python records)
@@ -366,6 +415,7 @@ app.post("/api/play/progress", async (req, res) => {
   const levelId = String(req.body.levelId || "").slice(0, 20);
   const stars = Math.min(Math.max(Number(req.body.stars) || 1, 1), 3);
   if (!LEVEL_ID.test(levelId)) return res.status(400).json({ error: "Bad level." });
+  if (!(await inCourse(s, levelId, res))) return;
   // 10 gems per new star (replaying a level only pays for stars beyond the best so far)
   const before = (await get("SELECT stars FROM progress WHERE student_id=? AND level_id=?", s.id, levelId))?.stars || 0;
   const earned = Math.max(0, stars - before) * 10;
@@ -379,6 +429,7 @@ app.post("/api/play/attempt", async (req, res) => {
   const s = await student(req, res); if (!s) return;
   const levelId = String(req.body.levelId || "").slice(0, 20);
   if (!LEVEL_ID.test(levelId)) return res.status(400).json({ error: "Bad level." });
+  if (!(await inCourse(s, levelId, res))) return;
   const code = typeof req.body.code === "string" ? req.body.code.slice(0, 8000) : null;
   await run(`INSERT INTO attempts(student_id,level_id,runs,fails,code) VALUES(?,?,1,?,?)
      ON CONFLICT(student_id,level_id) DO UPDATE SET runs=attempts.runs+1, fails=attempts.fails+excluded.fails, code=COALESCE(excluded.code, attempts.code), at=NOW_TS`, s.id, levelId, req.body.ok ? 0 : 1, code);

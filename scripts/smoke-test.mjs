@@ -14,7 +14,8 @@ const id = Date.now().toString(36);
 
 await call("POST", "/api/register", { name: "Smoke Teacher", email: `smoke-${id}@example.test`, password: "smoke-test-" + id });
 ok((await call("GET", "/api/me")).name === "Smoke Teacher", "register + session");
-const bank = await call("POST", "/api/banks", { title: "Smoke bank", grade: "G5" });
+const bank = await call("POST", "/api/banks", { title: "Smoke bank", course: 2 });
+ok(bank.course === 2 && bank.grade === "Grades 4–6", "class is created for one course (Grades 4–6)");
 ok(/^[A-Z0-9]{6}$/.test(bank.code), "bank created with code " + bank.code);
 const add = await call("POST", `/api/banks/${bank.id}/questions`, { questions: [{ text: "2+2?", options: ["3", "4"], answer: 1 }, { text: "Sky?", options: ["Blue", "Green"], answer: 0 }, { text: "bad" }] });
 ok(add.added === 2 && add.skipped === 1, "questions added/skipped");
@@ -34,7 +35,11 @@ ok(wrong, "wrong picture is refused");
 const again = await call("POST", "/api/play/join", { code: bank.code.toLowerCase(), name: "sam smoke", track: "blocks", pic: "fox" });
 ok(again.token === st.token, "rejoin with other case finds same student");
 const py = await call("POST", "/api/play/join", { code: bank.code, name: "Sam Smoke", track: "python", pic: "fox" });
-ok(py.pkey === st.pkey && py.token !== st.token, "python track shares the progress code");
+ok(py.track === "blocks" && py.token === st.token && py.course === 2, "class decides the course: asking for Python still gives Grades 4–6 blocks");
+let blocked = false; try { await call("POST", "/api/play/progress", { token: st.token, levelId: "p3", stars: 3 }); } catch (e) { blocked = /403/.test(e.message); }
+ok(blocked, "levels of another grade level are refused");
+let blocked2 = false; try { await call("POST", "/api/play/progress", { token: st.token, levelId: "b15", stars: 3 }); } catch (e) { blocked2 = /403/.test(e.message); }
+ok(blocked2, "Grades 1–3 levels are refused for a Grades 4–6 class");
 const q1 = (await call("GET", `/api/play/question?token=${st.token}`)).question;
 ok(q1 && q1.options.length >= 2, "got a question");
 const right = qs.find((q) => q.id === q1.id).answer;
@@ -52,6 +57,7 @@ const rep = await call("GET", `/api/banks/${bank.id}/report`);
 const row = rep.students.find((s) => s.track === "blocks");
 ok(row.levels_done === 1 && row.stars === 2 && row.answered === 2 && row.correct === 1 && row.pkey === st.pkey, "teacher report numbers");
 await call("PUT", `/api/banks/${bank.id}`, { locked: ["b5", "p3", "bad id!"] });
+ok((await call("GET", "/api/me")).status === "approved", "teacher account approved (local development)");
 ok(JSON.stringify((await call("GET", `/api/play/state?token=${st.token}`)).locked) === '["b5","p3"]', "teacher level locks reach the student");
 const detail = await call("GET", `/api/students/${row.id}`);
 ok(detail.levels.b1.code.includes("move forward") && detail.pic === "fox", "teacher sees the student's code and picture");
@@ -66,7 +72,7 @@ ok((await call("GET", `/api/play/projects?token=${st.token}`)).length === 1, "pr
 await call("POST", "/api/play/progress", { token: st.token, levelId: "a1", stars: 3 });
 const par = await call("GET", `/api/progress?key=${st.pkey}`);
 ok(par.name === "Sam Smoke" && par.tracks.blocks.levels.b1.runs === 2 && par.tracks.blocks.levels.b1.fails === 1 && par.answered === 2 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(par.lastSeen), "parent progress page data");
-ok(par.tracks.python && par.teacher === "Smoke Teacher", "both tracks and teacher name");
+ok(!par.tracks.python && par.teacher === "Smoke Teacher", "only the class course on the parent page, with teacher name");
 
 await call("DELETE", `/api/students/${row.id}`);
 await call("DELETE", `/api/banks/${bank.id}`);

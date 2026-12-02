@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS attempts(
 
 
 // columns added after the first release: [table, column, type]
-const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"]];
+const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"], ["banks", "course", "INTEGER"], ["teachers", "status", "TEXT DEFAULT 'approved'"]];
 
 async function postgres(url) {
   const { default: pg } = await import("pg");
