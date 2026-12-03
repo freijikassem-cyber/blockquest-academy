@@ -15,7 +15,7 @@
   }
 
   const PICS = { dog: "🐶", cat: "🐱", lion: "🦁", frog: "🐸", monkey: "🐵", panda: "🐼", fox: "🦊", turtle: "🐢", octopus: "🐙", unicorn: "🦄", bee: "🐝", dolphin: "🐬" };
-  const ALL_TOOLS = ["forward", "turn", "mine", "place", "repeat", "until", "if"];
+  const ALL_TOOLS = ["forward", "turn", "mine", "place", "repeat", "until", "if", "ifelse", "ifon", "function"];
   let project = null;     // My Projects: { id, share, title, world, code, track, view, author } while building or watching one
   const trackNow = () => (project ? project.track : me.track);
   let me = null;          // play session from the server
@@ -27,6 +27,8 @@
   const OBJ = { en: { tree: "a tree", rock: "a rock", ore: "crystal ore" }, ar: { tree: "شجرة", rock: "صخرة", ore: "خام البلّور" } };
   function goalText(l = level) {
     const need = l.goal.collect || {}, parts = Object.keys(need).map((k) => T("gCollect", { n: need[k], item: T(k) }));
+    if (l.goal.build) parts.push(T("gBuild", { n: l.goal.build.length }));
+    if (l.goal.events) parts.push(L(l.goal.events));
     if (l.grid.some((r) => r.includes("F"))) parts.push(T("gFlag"));
     const s = parts.join(T("and"));
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -236,7 +238,32 @@
   }
 
   // ---------- level ----------
-  const BLOCK_FOR = { forward: "hero_forward", turn: "hero_turn", mine: "hero_mine", place: "hero_place", repeat: "hero_repeat", until: "hero_until", if: "hero_if" };
+  const BLOCK_FOR = { forward: "hero_forward", turn: "hero_turn", mine: "hero_mine", place: "hero_place", repeat: "hero_repeat", until: "hero_until", if: "hero_if", ifelse: "hero_ifelse", ifon: "hero_ifon" };
+  // toolbox entry for a tool name: "function" = a new function to define, "call:NAME" = a call of the function NAME
+  const toolEntry = (t) => t.startsWith("ev_") ? BQ.Designer.toolEntry(t) : t === "function" ? { kind: "block", type: "procedures_defnoreturn", fields: { NAME: "my function" } }
+    : t.startsWith("call:") ? { kind: "block", type: "procedures_callnoreturn", extraState: { name: t.slice(5) } }
+    : { kind: "block", type: BLOCK_FOR[t] };
+  // starter program for "fix the code" and function levels, written as a short list:
+  //   "forward" | "mine" | ["turn","left"] | ["place","stone"] | ["repeat",n,[..]] | ["until",[..]] | ["if",what,[..]]
+  //   | ["ifelse",what,[..],[..]] | ["ifon","left",[..]] | ["call",name];  extra top-level { def: name, body: [..] }
+  function progJson(spec) {
+    const one = (it) => {
+      if (typeof it === "string") return { type: BLOCK_FOR[it] };
+      const [k, a, b, c] = it;
+      if (k === "turn") return { type: "hero_turn", fields: { DIR: a } };
+      if (k === "place") return { type: "hero_place", fields: { WHAT: a } };
+      if (k === "repeat") return { type: "hero_repeat", fields: { TIMES: a }, inputs: chain(b) ? { DO: { block: chain(b) } } : {} };
+      if (k === "until") return { type: "hero_until", inputs: chain(a) ? { DO: { block: chain(a) } } : {} };
+      if (k === "if" || k === "ifon") return { type: "hero_" + k, fields: { WHAT: a }, inputs: chain(b) ? { DO: { block: chain(b) } } : {} };
+      if (k === "ifelse") return { type: "hero_ifelse", fields: { WHAT: a }, inputs: { ...(chain(b) ? { DO: { block: chain(b) } } : {}), ...(chain(c) ? { ELSE: { block: chain(c) } } : {}) } };
+      if (k === "call") return { type: "procedures_callnoreturn", extraState: { name: a } };
+      throw new Error("bad starter " + k);
+    };
+    const chain = (list) => { let head = null; for (let i = (list || []).length - 1; i >= 0; i--) { const b = one(list[i]); if (head) b.next = { block: head }; head = b; } return head; };
+    const main = spec.filter((x) => !x.def), defs = spec.filter((x) => x.def);
+    const start = { type: "when_run", x: 30, y: 30, ...(chain(main) ? { next: { block: chain(main) } } : {}) };
+    return { blocks: { languageVersion: 0, blocks: [start, ...defs.map((d, i) => ({ type: "procedures_defnoreturn", x: 300, y: 30 + i * 200, fields: { NAME: d.def }, ...(chain(d.body) ? { inputs: { STACK: { block: chain(d.body) } } } : {}) }))] } };
+  }
   const saveKey = () => (project ? `bq_proj_${project.id || "new"}` : `bq_code_${me.token.slice(0, 12)}_${level.id}`);
   function say(html, mood) { const b = $("bubble"); b.className = "bubble" + (mood ? " " + mood : ""); b.innerHTML = html; }
   const goalLine = () => `<div class="goal">🎯 ${esc(T("goal"))}: ${esc(goalText())}</div>`;
@@ -244,7 +271,7 @@
     if (project) return say(esc(project.view ? T("projView", { a: project.author || "" }) : T("projIntro")));
     say(`${esc(LV("story"))}${goalLine()}`);
   }
-  function setWorkTitle() { $("workTitle").textContent = T(trackNow() === "blocks" ? "workBlocks" : "workPython"); }
+  function setWorkTitle() { $("workTitle").textContent = T(level?.mode === "events" && !project ? "workEvents" : trackNow() === "blocks" ? "workBlocks" : "workPython"); }
   function playIntro() { stopRun(); return BQ.Intro.play(level, levelIndex, me.track, goalText()); }
 
   function openLevel(i) {
@@ -263,12 +290,14 @@
     setWorkTitle();
     if (blocks) setupBlocks(); else setupPython();
     updateCounter();
+    if (level.mode === "events" && !project) BQ.Designer.attach(level, renderer);
+    else BQ.Designer.detach();
     if (project) { paintPalette(); return; }
     if (!me.progress[level.id]) playIntro();
   }
 
   // ---------- My Projects: build a world, program Bolt, share it ----------
-  const TILES = [[".", "🟩", "grass"], [",", "🟨", "sand"], ["~", "🟦", "water"], ["^", "🟥", "lava"], ["T", "🌳", "tree"], ["R", "🪨", "rock"], ["O", "💎", "ore"], ["*", "💠", "gem"], ["F", "🚩", "flag"]];
+  const TILES = [[".", "🟩", "grass"], [",", "🟨", "sand"], ["~", "🟦", "water"], ["^", "🟥", "lava"], ["T", "🌳", "tree"], ["R", "🪨", "rock"], ["O", "💎", "ore"], ["*", "💠", "gem"], ["F", "🚩", "flag"], ["l", "⬅️", "padL"], ["r", "➡️", "padR"]];
   let brush = "T";
   function openProject(p) {
     const blank = { grid: ["........", "........", "........", "........", "........", "........", "........", "........"], start: [1, 3, "E"] };
@@ -334,6 +363,7 @@
   function defineBlocks() {
     if (blocksDefined) return; blocksDefined = true;
     const stmt = { previousStatement: null, nextStatement: null };
+    const AHEAD = [["rock", "rock"], ["tree", "tree"], ["water", "water"], ["lava", "lava"], ["crystal ore", "ore"], ["clear path", "empty"]];
     Blockly.defineBlocksWithJsonArray([
       { type: "when_run", message0: "when run ▶", nextStatement: null, colour: 45 },
       { type: "hero_forward", message0: "move forward", ...stmt, colour: 205 },
@@ -342,8 +372,12 @@
       { type: "hero_place", message0: "place %1", args0: [{ type: "field_dropdown", name: "WHAT", options: [["plank", "plank"], ["stone", "stone"]] }], ...stmt, colour: 20 },
       { type: "hero_repeat", message0: "repeat %1 times", args0: [{ type: "field_number", name: "TIMES", value: 3, min: 1, max: 50, precision: 1 }], message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], ...stmt, colour: 130 },
       { type: "hero_until", message0: "repeat until flag 🚩", message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], ...stmt, colour: 130 },
-      { type: "hero_if", message0: "if %1 ahead", args0: [{ type: "field_dropdown", name: "WHAT", options: [["rock", "rock"], ["tree", "tree"], ["water", "water"], ["lava", "lava"], ["crystal ore", "ore"]] }], message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], ...stmt, colour: 285 },
+      { type: "hero_if", message0: "if %1 ahead", args0: [{ type: "field_dropdown", name: "WHAT", options: AHEAD }], message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], ...stmt, colour: 285 },
+      { type: "hero_ifelse", message0: "if %1 ahead", args0: [{ type: "field_dropdown", name: "WHAT", options: AHEAD }], message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], message2: "else %1", args2: [{ type: "input_statement", name: "ELSE" }], ...stmt, colour: 285 },
+      { type: "hero_ifon", message0: "if standing on %1", args0: [{ type: "field_dropdown", name: "WHAT", options: [["left pad ↺", "left"], ["right pad ↻", "right"]] }], message1: "do %1", args1: [{ type: "input_statement", name: "DO" }], ...stmt, colour: 285 },
     ]);
+    Blockly.Msg.PROCEDURES_DEFNORETURN_TITLE = "define"; Blockly.Msg.PROCEDURES_DEFNORETURN_PROCEDURE = "my function";
+    Blockly.Msg.PROCEDURES_CALLNORETURN_TOOLTIP = "Run the blocks inside this function.";
     const g = javascript.javascriptGenerator, f = g.forBlock;
     const hl = (b) => `hl(${JSON.stringify(b.id)});\n`;
     f.when_run = () => "";
@@ -354,6 +388,10 @@
     f.hero_repeat = (b, gen) => `for (let i = 0; i < ${Number(b.getFieldValue("TIMES")) || 0}; i++) {\n${gen.statementToCode(b, "DO")}}\n`;
     f.hero_until = (b, gen) => `while (!hero.atGoal()) {\ntick();\n${gen.statementToCode(b, "DO")}}\n`;
     f.hero_if = (b, gen) => hl(b) + `if (hero.sense() === '${b.getFieldValue("WHAT")}') {\n${gen.statementToCode(b, "DO")}}\n`;
+    f.hero_ifelse = (b, gen) => hl(b) + `if (hero.sense() === '${b.getFieldValue("WHAT")}') {\n${gen.statementToCode(b, "DO")}} else {\n${gen.statementToCode(b, "ELSE")}}\n`;
+    f.hero_ifon = (b, gen) => hl(b) + `if (hero.under() === '${b.getFieldValue("WHAT")}') {\n${gen.statementToCode(b, "DO")}}\n`;
+    const call = f.procedures_callnoreturn;
+    f.procedures_callnoreturn = (b, gen) => hl(b) + "tick();\n" + call(b, gen);
   }
   const startBlock = () => workspace.getBlocksByType("when_run")[0];
   function setupBlocks() {
@@ -361,16 +399,17 @@
     if (workspace) workspace.dispose();
     const view = !!project?.view;
     workspace = Blockly.inject("blockly", {
-      ...(view ? { readOnly: true } : { toolbox: { kind: "flyoutToolbox", contents: level.tools.map((t) => ({ kind: "block", type: BLOCK_FOR[t] })) } }),
+      ...(view ? { readOnly: true } : { toolbox: { kind: "flyoutToolbox", contents: level.tools.map(toolEntry) } }),
       renderer: "zelos", trashcan: !view, scrollbars: true,
       zoom: { controls: true, wheel: false, startScale: 0.85, maxScale: 1.4, minScale: 0.5 },
     });
     let saved = null;
     const local = project && !project.view ? store.get(saveKey()) : null;
     try { saved = JSON.parse(local ?? (project ? project.code : store.get(saveKey()))); } catch {}
+    if (!saved && !project && level.starterBlocks) saved = progJson(level.starterBlocks);
     try { if (saved) Blockly.serialization.workspaces.load(saved, workspace); } catch { workspace.clear(); }
-    if (!startBlock()) { workspace.clear(); const b = workspace.newBlock("when_run"); b.initSvg(); b.render(); b.moveBy(30, 30); }
-    startBlock().setDeletable(false);
+    if (!events() && !startBlock()) { workspace.clear(); const b = workspace.newBlock("when_run"); b.initSvg(); b.render(); b.moveBy(30, 30); }
+    startBlock()?.setDeletable(false);
     if (project?.view) { Blockly.svgResize(workspace); return; }
     Blockly.svgResize(workspace);
     workspace.addChangeListener((e) => {
@@ -379,15 +418,25 @@
       updateCounter();
     });
   }
-  const blockCount = () => startBlock().getDescendants(false).length - 1;
+  // blocks under "when run" plus the blocks of every function definition
+  // (Game Designer levels have no "when run": every event block starts its own little program)
+  const events = () => level?.mode === "events";
+  const programRoots = () => events() ? workspace.getTopBlocks(true).filter((b) => BQ.Designer.isHat(b.type))
+    : [startBlock(), ...workspace.getTopBlocks(false).filter((b) => b.type === "procedures_defnoreturn")];
+  const blockCount = () => programRoots().reduce((n, b) => n + b.getDescendants(false).length, 0) - (events() ? 0 : 1);
   // the blocks as readable text, so the teacher can see what the student built
   function blocksText() {
     const label = (b) => ({ when_run: "when run", hero_forward: "move forward", hero_mine: "mine", hero_until: "repeat until flag" }[b.type]
       || (b.type === "hero_turn" ? "turn " + b.getFieldValue("DIR") : b.type === "hero_place" ? "place " + b.getFieldValue("WHAT")
-        : b.type === "hero_repeat" ? `repeat ${b.getFieldValue("TIMES")} times` : b.type === "hero_if" ? `if ${b.getFieldValue("WHAT")} ahead` : b.type));
+        : b.type === "hero_repeat" ? `repeat ${b.getFieldValue("TIMES")} times` : b.type === "hero_if" || b.type === "hero_ifelse" ? `if ${b.getFieldValue("WHAT")} ahead`
+        : b.type === "hero_ifon" ? `if standing on ${b.getFieldValue("WHAT")} pad` : b.type === "procedures_defnoreturn" ? `define ${b.getFieldValue("NAME")}`
+        : b.type === "procedures_callnoreturn" ? `${b.getFieldValue("NAME")}()` : b.type.startsWith("ev_") ? BQ.Designer.label(b) : b.type));
     const out = [];
-    const walk = (b, d) => { for (; b; b = b.getNextBlock()) { out.push("  ".repeat(d) + label(b)); const inner = b.getInputTargetBlock("DO"); if (inner) walk(inner, d + 1); } };
-    walk(startBlock(), 0);
+    const walk = (b, d) => { for (; b; b = b.getNextBlock()) {
+      out.push("  ".repeat(d) + label(b));
+      for (const [inp, pre] of [["DO", ""], ["STACK", ""], ["ELSE", "else"]]) { const inner = b.getInputTargetBlock(inp); if (inner) { if (pre) out.push("  ".repeat(d) + pre); walk(inner, d + 1); } }
+    } };
+    programRoots().forEach((r, i) => { if (i) out.push(""); walk(r, 0); });
     return out.join("\n");
   }
 
@@ -403,6 +452,7 @@
     "    def ahead(self): return _sense()",
     "    def path_clear(self): return _sense() == 'empty'",
     "    def at_goal(self): return _goal()",
+    "    def on(self): return _under()",
     "    def count(self, item): return _count(item)",
     "hero = _Hero()",
     "",
@@ -452,6 +502,7 @@
   // ---------- running ----------
   function stopRun() {
     running = false;
+    BQ.Designer.stop(); $("run").textContent = T("run");
     if (renderer && level) { renderer.load(level); }
     if (workspace && !workspace.isDisposed?.()) workspace.highlightBlock(null);
     $("run").disabled = false;
@@ -463,9 +514,10 @@
   function runBlocks(world) {
     const g = javascript.javascriptGenerator;
     g.init(workspace);
+    programRoots().slice(1).forEach((d) => g.blockToCode(d)); // function definitions
     const code = g.finish(g.blockToCode(startBlock()));
     let ticks = 0;
-    const hero = { act: (k, a) => world.act(k, a), sense: () => world.sense(), atGoal: () => world.atGoal() };
+    const hero = { act: (k, a) => world.act(k, a), sense: () => world.sense(), under: () => world.under(), atGoal: () => world.atGoal() };
     const tick = () => { if (++ticks > 2000) throw new BQ.GameError(T("loopForever")); };
     new Function("hero", "hl", "tick", code)(hero, (id) => { world.block = id; }, tick);
   }
@@ -473,6 +525,7 @@
     const none = Sk.builtin.none.none$;
     Sk.builtins._act = new Sk.builtin.func((k, a) => { world.act(Sk.ffi.remapToJs(k), a === undefined ? undefined : Sk.ffi.remapToJs(a)); return none; });
     Sk.builtins._sense = new Sk.builtin.func(() => new Sk.builtin.str(world.sense()));
+    Sk.builtins._under = new Sk.builtin.func(() => new Sk.builtin.str(world.under()));
     Sk.builtins._goal = new Sk.builtin.func(() => (world.atGoal() ? Sk.builtin.bool.true$ : Sk.builtin.bool.false$));
     Sk.builtins._count = new Sk.builtin.func((k) => new Sk.builtin.int_(world.inv[Sk.ffi.remapToJs(k)] || 0));
     Sk.configure({
@@ -515,6 +568,8 @@
       }
       const need = level.goal.collect || {}, miss = Object.keys(need).filter((k) => world.inv[k] < need[k]).map((k) => T("hMore", { n: need[k] - world.inv[k], item: T(k) }));
       if (miss.length) parts.push(T("hMissing", { what: miss.join(T("and")) }));
+      const build = level.goal.build || [];
+      if (world.built() < build.length) parts.push(T("hBuild", { n: build.length - world.built() }));
     }
     if (!problem) parts.push(T("hTry"));
     let html = "⚠️ " + parts.map(esc).join("<br>");
@@ -530,9 +585,10 @@
   }
 
   $("run").addEventListener("click", async () => {
-    if (running) return;
+    if (running && !events()) return;
     stopRun(); running = true; $("run").disabled = true; $("out").textContent = "";
     intro();
+    if (events() && !project) return runEvents();
     const world = new BQ.World(level);
     let problem = null;
     try {
@@ -545,6 +601,8 @@
       if (native instanceof BQ.Stop) { /* hero fell — the events show it */ }
       else if (native instanceof BQ.GameError) problem = /300 actions/.test(native.message) ? T("battery") : native.message;
       else if (trackNow() === "python") { const raw = pythonError(err); $("out").textContent += raw; problem = friendlyPython(raw); }
+      else if (err instanceof RangeError) problem = T("tooDeep");
+      else if (err instanceof ReferenceError) problem = T("noDef");
       else problem = "Something is wrong with these blocks: " + (err?.message || err);
     }
     const token = renderer.token;
@@ -565,6 +623,20 @@
     say(diagnose(world, result, problem), "bad");
     running = false; $("run").disabled = false;
   });
+
+  // Game Designer: the game runs in real time; the student plays Bolt with the arrow keys
+  function runEvents() {
+    if (blockCount() === 0) { running = false; $("run").disabled = false; return say(esc(T("noEvents")), "bad"); }
+    say(esc(T(level.player ? "evPlay" : "evWatch")) + goalLine());
+    $("run").disabled = false; $("run").textContent = T("evRestart");
+    BQ.Designer.run(Blockly.serialization.workspaces.save(workspace), (ok, missing) => {
+      $("run").textContent = T("run");
+      api("/api/play/attempt", { token: me.token, levelId: level.id, ok, code: blocksText() }).catch(() => {});
+      if (ok) return win();
+      fails++; running = false;
+      say(`⏱ ${esc(T("evTime"))}<br>${missing.map(esc).join("<br>")}${fails >= 2 ? `<div class="goal">${esc(T("hLevelHint", { hint: LV("hint") }))}</div>` : ""}`, "bad");
+    });
+  }
 
   // ---------- win ----------
   async function win() {

@@ -3,6 +3,8 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const L = (i) => String.fromCharCode(65 + i);
+  // the "create class" list of courses comes from levels.js
+  $("bcourse").innerHTML = window.COURSES.map((c) => `<option value="${c.n}">${c.mini ? "Short course" : "Grades " + c.grades} · ${esc(c.name.en)} (${c.track === "python" ? "Python" : "Blocks"})</option>`).join("");
   async function api(method, path, body) {
     const res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => ({}));
@@ -340,7 +342,7 @@
           const c = l.kind ? C.project : C[window.TEACH.levels[l.id]] || {}; return `<details class="lesson"><summary><label class="no-print" style="display:inline;margin:0" onclick="event.stopPropagation()"><input type="checkbox" data-lv="${l.id}" style="width:auto" ${locked.has(l.id) ? "" : "checked"}> Open</label>
           <b>${levelNo(l, g.track)}. ${esc(l.title)}</b> <span class="chip">${esc(c.name || "")}</span></summary>
           <div class="lesson-body"><p><b>Big idea:</b> ${esc(c.idea || "")}</p>
-          ${l.story ? `<p><b>The level:</b> ${esc(l.story)}</p>` : ""}
+          ${l.story ? `<p><b>The level:</b> ${esc(l.story.en || l.story)}</p>` : ""}
           <p><b>Vocabulary:</b> ${esc((c.vocab || []).join(", "))}</p>
           <p><b>Warm-up (5 min):</b> ${esc(c.warmup || "")}</p>
           <p><b>Unplugged activity:</b> ${esc(c.unplugged || "")}</p>

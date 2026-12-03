@@ -4,7 +4,8 @@
 (function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const L = (o) => (o && typeof o === "object" ? o[window.I18N.lang] || o.en : o);
-  const it = (e, k, f, tint) => ({ e, k, f, tint });
+  const it = (e, k, f, tint, c) => ({ e, k, f, tint, c });
+  const say = (e, k, en, ar) => ({ e, k, t: { en, ar } }); // a statement to judge (mode "judge")
 
   // colour scale used in features: red 0, orange .25, yellow .45, green .75, brown .9
   window.AI_LEVELS = [
@@ -71,6 +72,74 @@
       pool: [],
       test: [it("🍇", "grape", [0.08, 0.98]), it("🍊", "orange", [0.97, 0.02]), it("🍇", "grape", [0.02, 0.9]), it("🍊", "orange", [0.92, 0.08])],
     },
+
+    {
+      id: "a6", mode: "judge", need: 1,
+      title: { en: "Check the Facts", ar: "تحقّق من الحقائق" },
+      story: { en: "Bolt asked an AI helper to write facts for his animal book. AI helpers sound very sure, even when they are wrong! Check each fact: true or wrong?",
+        ar: "طلب بولت من مساعد ذكاء اصطناعي أن يكتب حقائق لكتاب الحيوانات. المساعد يبدو واثقاً جداً حتى عندما يخطئ! افحص كل حقيقة: صحيحة أم خاطئة؟" },
+      tip: { en: "Think about what you learned in school, or check a trusted book. Never copy an AI answer without checking it.",
+        ar: "فكّر فيما تعلمته في المدرسة، أو راجع كتاباً موثوقاً. لا تنقل جواب الذكاء الاصطناعي أبداً دون التحقق منه." },
+      classes: [{ k: "true", e: "✅", n: { en: "True", ar: "صحيح" } }, { k: "wrong", e: "❌", n: { en: "Wrong", ar: "خطأ" } }],
+      items: [say("🕷️", "true", "A spider has 8 legs.", "للعنكبوت ٨ أرجل."), say("🐧", "wrong", "Penguins fly south every winter.", "البطاريق تطير جنوباً كل شتاء."),
+        say("🧊", "true", "Water turns into ice when it gets very cold.", "يتحول الماء إلى جليد عندما يبرد كثيراً."), say("📅", "wrong", "A week has 8 days.", "في الأسبوع ٨ أيام."),
+        say("☀️", "wrong", "The Sun goes around the Earth.", "الشمس تدور حول الأرض."), say("🐋", "true", "Whales breathe air.", "الحيتان تتنفس الهواء.")],
+    },
+    {
+      id: "a7", mode: "judge", need: 1,
+      title: { en: "Real or AI-made?", ar: "حقيقي أم صنعه الذكاء الاصطناعي؟" },
+      story: { en: "AI can make pictures and videos that look real. Detective Bolt looks for clues. Which ones look real, and which could be AI-made and need checking?",
+        ar: "الذكاء الاصطناعي يستطيع صنع صور وفيديوهات تبدو حقيقية. المحقق بولت يبحث عن أدلة. أيها يبدو حقيقياً، وأيها قد يكون من صنع الذكاء الاصطناعي ويحتاج إلى تحقق؟" },
+      tip: { en: "Clues: strange hands or extra legs, something impossible, a surprising message from an unknown account. Real news is reported by several trusted sources.",
+        ar: "الأدلة: أيدٍ غريبة أو أرجل زائدة، شيء مستحيل، رسالة مفاجئة من حساب مجهول. الأخبار الحقيقية تنشرها عدة مصادر موثوقة." },
+      classes: [{ k: "real", e: "📷", n: { en: "Looks real", ar: "يبدو حقيقياً" } }, { k: "check", e: "🔍", n: { en: "Could be AI: check!", ar: "قد يكون ذكاءً اصطناعياً: تحقّق!" } }],
+      items: [say("🐈", "check", "A photo of a cat with six legs sitting on a sofa.", "صورة قطة بستّ أرجل تجلس على أريكة."),
+        say("🏫", "real", "Your teacher's photo of your class on sports day, on the school website.", "صورة معلمك لصفّك في يوم الرياضة على موقع المدرسة."),
+        say("⚽", "check", "A video of a famous footballer saying your school won a free trip, posted by an account nobody knows.", "فيديو للاعب كرة مشهور يقول إن مدرستك ربحت رحلة مجانية، نشره حساب لا يعرفه أحد."),
+        say("✋", "check", "A picture of a girl waving with seven fingers on one hand.", "صورة فتاة تلوّح بيد فيها سبعة أصابع."),
+        say("📰", "real", "A storm report that appears on several trusted news websites.", "خبر عن عاصفة يظهر في عدة مواقع أخبار موثوقة."),
+        say("🐘", "check", "A photo of an elephant flying over the city like a bird.", "صورة فيل يطير فوق المدينة مثل الطائر.")],
+    },
+    {
+      id: "a8", mode: "judge", need: 1,
+      title: { en: "Keep It Private", ar: "حافظ على خصوصيتك" },
+      story: { en: "Bolt is chatting with an AI helper. Some things are fine to share, but private information must stay private. What is OK to type?",
+        ar: "بولت يتحدث مع مساعد ذكاء اصطناعي. بعض الأشياء لا بأس بمشاركتها، لكن المعلومات الخاصة يجب أن تبقى خاصة. ماذا يمكن أن يكتب؟" },
+      tip: { en: "Private: anything that tells someone who you are, where you live or how to get into your accounts, and other people's information too.",
+        ar: "الخاص: كل ما يخبر الآخرين من أنت، أو أين تسكن، أو كيف يدخلون إلى حساباتك، وكذلك معلومات الآخرين." },
+      classes: [{ k: "ok", e: "👍", n: { en: "OK to share", ar: "لا بأس بمشاركته" } }, { k: "private", e: "🔒", n: { en: "Keep private", ar: "احتفظ به خاصاً" } }],
+      items: [say("🎨", "ok", "My favourite colour is blue.", "لوني المفضل هو الأزرق."), say("🏠", "private", "My home address.", "عنوان بيتي."),
+        say("🔑", "private", "My password.", "كلمة المرور الخاصة بي."), say("🐉", "ok", "An idea for a story about a friendly dragon.", "فكرة لقصة عن تنين لطيف."),
+        say("📱", "private", "My friend's phone number.", "رقم هاتف صديقي."), say("🧾", "private", "My full name and the name of my school.", "اسمي الكامل واسم مدرستي.")],
+    },
+    {
+      id: "a9", mode: "label", need: 1,
+      title: { en: "Ready to Harvest?", ar: "هل حان وقت الحصاد؟" },
+      story: { en: "Bolt's farm robot must pick tomatoes at the right time. Teach it with good data: which tomatoes are ripe, and which need more time?",
+        ar: "روبوت المزرعة يجب أن يقطف الطماطم في الوقت المناسب. علِّمه ببيانات جيدة: أي الطماطم ناضجة، وأيها تحتاج إلى وقت أطول؟" },
+      tip: { en: "The robot looks at colour and size. Give it ripe AND unripe examples, including the half-ripe orange ones.",
+        ar: "الروبوت ينظر إلى اللون والحجم. أعطه أمثلة ناضجة وغير ناضجة، ومنها البرتقالية نصف الناضجة." },
+      // features: [redness, size]
+      classes: [{ k: "ripe", e: "🧺", n: { en: "Pick now", ar: "اقطفها الآن" } }, { k: "wait", e: "⏳", n: { en: "Wait", ar: "انتظر" } }],
+      pool: [it("🍅", "ripe", [0.75, 0.7]), it("🍅", "wait", [0, 0.3], "hue-rotate(90deg)"), it("🍅", "wait", [0.45, 0.6], "hue-rotate(30deg)"),
+        it("🍅", "ripe", [0.9, 0.8]), it("🍅", "wait", [0.15, 0.7], "hue-rotate(80deg)"), it("🍅", "ripe", [0.95, 1])],
+      test: [it("🍅", "ripe", [0.97, 0.85]), it("🍅", "wait", [0.12, 0.55], "hue-rotate(85deg)"), it("🍅", "wait", [0.4, 0.65], "hue-rotate(35deg)"),
+        it("🍅", "ripe", [0.88, 0.95]), it("🍅", "wait", [0.2, 0.8], "hue-rotate(75deg)")],
+    },
+    {
+      id: "a10", mode: "label", need: 1,
+      title: { en: "Fire Watch", ar: "مراقبة الحرائق" },
+      story: { en: "AI can help people! Sensors in the forest send temperature and dryness. Teach Bolt which readings mean fire danger, so rangers can act early.",
+        ar: "الذكاء الاصطناعي يستطيع أن يساعد الناس! حساسات في الغابة ترسل الحرارة والجفاف. علِّم بولت أي القراءات تعني خطر حريق، ليتصرف الحراس مبكراً." },
+      tip: { en: "Hot AND dry means danger. Make sure Bolt sees safe readings and danger readings, including a hot day after rain.",
+        ar: "الحرارة مع الجفاف تعني الخطر. تأكد أن بولت يرى قراءات آمنة وقراءات خطرة، ومنها يوم حار بعد المطر." },
+      // features: [heat, dryness]
+      classes: [{ k: "safe", e: "🌲", n: { en: "Safe", ar: "آمن" } }, { k: "danger", e: "🔥", n: { en: "Fire danger", ar: "خطر حريق" } }],
+      pool: [it("🌡️", "safe", [0.2, 0.2], "", "18° · wet"), it("🌡️", "danger", [0.95, 0.6], "", "41° · dry"), it("🌡️", "safe", [0.85, 0.15], "", "35° · after rain"),
+        it("🌡️", "danger", [0.75, 0.95], "", "33° · very dry"), it("🌡️", "safe", [0.3, 0.6], "", "20° · dry")],
+      test: [it("🌡️", "danger", [0.9, 0.85], "", "39° · dry"), it("🌡️", "safe", [0.15, 0.3], "", "16° · wet"), it("🌡️", "safe", [0.8, 0.2], "", "34° · after rain"),
+        it("🌡️", "danger", [0.8, 0.98], "", "35° · very dry"), it("🌡️", "safe", [0.35, 0.55], "", "21° · dry")],
+    },
   ];
 
   const UI = {
@@ -87,6 +156,11 @@
     a3: { en: "If the data leaves some kinds out, the AI is unfair to them. This is called bias.", ar: "إذا أهملت البيانات بعض الأنواع، يصبح الذكاء الاصطناعي غير عادل معها. هذا يسمى التحيّز." },
     a4: { en: "A trained AI can make its own decisions about new things, but only as well as it was taught.", ar: "الذكاء الاصطناعي المدرَّب يتخذ قراراته بنفسه في أشياء جديدة، لكن بقدر جودة تعليمه فقط." },
     a5: { en: "Wrong labels teach wrong answers. People must check the data an AI learns from.", ar: "التسميات الخاطئة تعلِّم أجوبة خاطئة. يجب على الناس التحقق من البيانات التي يتعلم منها الذكاء الاصطناعي." },
+    a6: { en: "AI can be wrong while sounding sure. A person must always check what AI says.", ar: "الذكاء الاصطناعي قد يخطئ وهو يبدو واثقاً. يجب أن يتحقق الإنسان دائماً مما يقوله." },
+    a7: { en: "AI can make fake pictures and videos. Look for clues and check trusted sources before you believe or share.", ar: "الذكاء الاصطناعي يصنع صوراً وفيديوهات مزيفة. ابحث عن الأدلة وراجع المصادر الموثوقة قبل أن تصدّق أو تشارك." },
+    a8: { en: "Never give an AI or a website your private information, or anyone else's.", ar: "لا تعطِ الذكاء الاصطناعي أو أي موقع معلوماتك الخاصة أو معلومات غيرك أبداً." },
+    a9: { en: "Good data gives good results: the robot picks at the right time only if its examples are right and complete.", ar: "البيانات الجيدة تعطي نتائج جيدة: يقطف الروبوت في الوقت المناسب فقط إذا كانت أمثلته صحيحة وكاملة." },
+    a10: { en: "AI can help people, like warning about forest fires early, when it is trained with good data.", ar: "الذكاء الاصطناعي يستطيع أن يساعد الناس، مثل التحذير المبكر من حرائق الغابات، عندما يُدرَّب ببيانات جيدة." },
   };
   const u = (k, v) => { let s = UI[window.I18N.lang]?.[k] || UI.en[k]; if (v) for (const x in v) s = s.split("{" + x + "}").join(v[x]); return s; };
 
@@ -95,9 +169,45 @@
     for (const ex of train) { const d = ex.f.reduce((s, v, i) => s + (v - f[i]) ** 2, 0); if (d < bd) { bd = d; best = ex; } }
     return best?.label;
   }
-  const card = (x, extra = "") => `<span class="ai-card" ${extra}><span style="${x.tint ? `filter:${x.tint}` : ""}">${x.e}</span></span>`;
+  const card = (x, extra = "") => `<span class="ai-card" ${extra}><span style="${x.tint ? `filter:${x.tint}` : ""}">${x.e}</span>${x.c ? `<small class="ai-cap" dir="ltr">${esc(x.c)}</small>` : ""}</span>`;
+  const UIJ = { en: { check: "✔ Check my answers", jscore: "You got {a} of {b} right.", jpass: "Well done, detective! 🎉" }, ar: { check: "✔ صحّح إجاباتي", jscore: "أجبت إجابة صحيحة عن {a} من {b}.", jpass: "أحسنت أيها المحقق! 🎉" } };
+  const uj = (k, v) => { let s = UIJ[window.I18N.lang]?.[k] || UIJ.en[k]; if (v) for (const x in v) s = s.split("{" + x + "}").join(v[x]); return s; };
+
+  // mode "judge": decide for each statement which group it belongs to, then check
+  function openJudge(lv, index, onWin, onClose) {
+    const pick = [], el = document.createElement("div");
+    let checked = false;
+    el.className = "ai-lab"; document.body.appendChild(el);
+    const close = () => { el.remove(); onClose(); };
+    function render() {
+      el.innerHTML = `<div class="ai-box card">
+        <div class="row"><span class="i-badge">AI ${index + 1}</span><h2 style="margin:0">${esc(L(lv.title))}</h2><span class="spacer"></span><button class="btn ghost small" data-a="close">${u("close")}</button></div>
+        <p>${esc(L(lv.story))}</p>
+        <div class="ai-judge">${lv.items.map((x, i) => `<div class="ai-jrow ${checked ? (pick[i] === x.k ? "ok" : "bad") : ""}"><span class="ai-je">${x.e}</span><span class="ai-jt" dir="auto">${esc(L(x.t))}</span>
+          <span class="ai-jb">${lv.classes.map((c) => `<button class="btn small ${pick[i] === c.k ? "" : "ghost"}" data-i="${i}" data-c="${c.k}">${c.e} ${esc(L(c.n))}</button>`).join("")}</span></div>`).join("")}</div>
+        <div class="row" style="margin-top:14px"><button class="btn teal" data-a="check">${esc(uj("check"))}</button></div>
+        <div class="bubble" id="aiMsg" style="margin-top:12px"></div></div>`;
+      el.querySelector('[data-a="close"]').onclick = close;
+      el.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { pick[Number(b.dataset.i)] = b.dataset.c; checked = false; render(); });
+      el.querySelector('[data-a="check"]').onclick = check;
+    }
+    const msg = (html, mood) => { const m = el.querySelector("#aiMsg"); m.className = "bubble " + (mood || ""); m.innerHTML = html; };
+    async function check() {
+      if (lv.items.some((_, i) => !pick[i])) return msg(esc(window.I18N.lang === "ar" ? "اختر جواباً لكل سطر أولاً." : "Choose an answer for every line first."), "bad");
+      checked = true; render();
+      const right = lv.items.filter((x, i) => pick[i] === x.k).length, score = esc(uj("jscore", { a: right, b: lv.items.length }));
+      if (right / lv.items.length >= lv.need) {
+        await onWin(3);
+        msg(`${score}<br><b>${esc(uj("jpass"))}</b><div class="goal">💡 ${esc(u("lesson"))}: ${esc(L(LESSON[lv.id]))}</div><div style="margin-top:8px"><button class="btn" data-a="finish">${esc(u("finish"))}</button></div>`, "good");
+        el.querySelector('[data-a="finish"]').onclick = close;
+      } else msg(`${score} ${esc(u("again"))}<div class="goal">💡 ${esc(L(lv.tip))}</div>`, "bad");
+    }
+    render();
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  }
 
   function open(lv, index, onWin, onClose) {
+    if (lv.mode === "judge") return openJudge(lv, index, onWin, onClose);
     const state = { train: (lv.preset || []).map((x) => ({ ...x, label: x.k })), pool: lv.pool.map((x, i) => ({ ...x, i })), tested: null, passed: false };
     const el = document.createElement("div");
     el.className = "ai-lab";

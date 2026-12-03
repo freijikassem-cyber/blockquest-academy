@@ -4,7 +4,7 @@
 // captions still play on a timer, so the intro always works.
 (function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const BLOCK_COLORS = [[/^when run/, "#b8963a"], [/^(move|turn)/, "#4a8fc7"], [/^(mine|place)/, "#c7623a"], [/^repeat/, "#4aa35a"], [/^if/, "#9a55c4"]];
+  const BLOCK_COLORS = [[/^(when|define)/, "#b8963a"], [/^(move|turn)/, "#4a8fc7"], [/^(mine|place|spawn|drop|disappear)/, "#c7623a"], [/^(repeat|forever)/, "#4aa35a"], [/^(if|else)/, "#9a55c4"], [/^add/, "#a3a33a"], [/^(build bridge|my function)/, "#9a6b4a"]];
   const muted = () => { try { return localStorage.getItem("bq_mute") === "1"; } catch { return false; } };
   let active = null;
 
@@ -14,6 +14,7 @@
     if (track === "blocks") {
       return demo.map((line, i) => {
         const indent = line.match(/^ */)[0].length / 2, text = line.trim();
+        if (!text) return `<div style="height:8px"></div>`;
         const color = (BLOCK_COLORS.find(([re]) => re.test(text)) || [0, "#4a8fc7"])[1];
         return `<div class="i-block" style="margin-left:${indent * 22}px;background:${color};animation-delay:${0.35 + i * 0.28}s">${esc(text)}</div>`;
       }).join("");

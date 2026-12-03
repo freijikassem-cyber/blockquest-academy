@@ -1,5 +1,7 @@
 // Level data. Grid is 8x8. Legend:
-//  . grass   , sand   ~ water   ^ lava   T tree   R rock   O crystal ore   * gem   F flag
+//  . grass   , sand   ~ water   ^ lava   T tree   R rock   O crystal ore   * gem   F flag   l / r turn pads (left / right)
+// goal.build = squares where Bolt must place a block. starterBlocks = a program the student starts from (see progJson in game.js).
+// mode "events" = Game Designer level (designer.js): creatures, a time limit, and goals about the game.
 // Level ids never change (saved progress uses them); the order in each list is the play order.
 // start: [x, y, direction]  (N, E, S, W).  goal.collect = items needed.  par = blocks/lines for 3 stars.
 // stage: which grade band the level belongs to (see window.STAGES). Each stage unlocks on its own.
@@ -216,6 +218,184 @@ window.LEVELS = {
       grid: ["........", "......F.", "......T.", "..T.....", "......^.", "........", ".~.R.~..", "^^^^^^^^"],
       start: [0, 6, "E"], goal: { collect: { stone: 1, wood: 1 } }, tools: ["forward", "turn", "mine", "place", "repeat", "until", "if"],
     },
+
+    // ---------------- Grades 1–3 · Unit 3: builders and bug fixers
+    {
+      id: "b23", stage: 1, title: "Fix the Path", par: 5,
+      story: "Oh no, my program has a bug! I turn the wrong way. Find the wrong block and fix it.",
+      hint: "Press Run and watch where I go wrong. The turn should be LEFT, not right.",
+      grid: ["........", ".T....T.", "........", "...F....", "........", "........", "......T.", "........"],
+      start: [1, 5, "E"], goal: {}, tools: ["forward", "turn"],
+      starterBlocks: ["forward", "forward", ["turn", "right"], "forward", "forward"],
+    },
+    {
+      id: "b24", stage: 1, title: "Stone Wall", par: 5,
+      story: "Let's build a wall! Face each dashed square and use 'place' to put a block there.",
+      hint: "Repeat 4 times: turn right, place, turn left, move forward.",
+      grid: ["........", ".T....T.", "........", "........", "........", "........", ".T....T.", "........"],
+      start: [1, 3, "E"], goal: { build: [[1, 4], [2, 4], [3, 4], [4, 4]] }, tools: ["forward", "turn", "place", "repeat"],
+    },
+    {
+      id: "b25", stage: 1, title: "Fix the Stairs", par: 5,
+      story: "I want to climb the gem stairs, but my loop takes me DOWN. Can you fix the turns inside the loop?",
+      hint: "Inside the loop: move forward, turn LEFT, move forward, turn RIGHT.",
+      grid: ["........", "......T.", "........", "....F...", "...*....", "..*.....", "........", "..RRRR.."],
+      start: [1, 6, "E"], goal: { collect: { gem: 2 } }, tools: ["forward", "turn", "repeat"],
+      starterBlocks: [["repeat", 3, ["forward", ["turn", "right"], "forward", ["turn", "left"]]]],
+    },
+    // ---------------- Grades 4–6 · Unit 4: smart paths and functions
+    {
+      id: "b26", stage: 2, title: "Either Way", par: 4,
+      story: "Rocks and empty squares, mixed up! 'if … else' lets me choose: mine if there is a rock, otherwise walk.",
+      hint: "repeat until flag: if rock ahead → mine, else → move forward.",
+      grid: ["........", "..T..T..", "^^^^^^^^", ".R.RR.RF", "^^^^^^^^", "........", "...T....", "........"],
+      start: [0, 3, "E"], goal: { collect: { stone: 4 } }, tools: ["forward", "mine", "until", "ifelse"],
+    },
+    {
+      id: "b27", stage: 2, title: "Follow the Pads", par: 6,
+      story: "Turn pads show the way! When I stand on a pad, I should turn the way its arrow points.",
+      hint: "repeat until flag: move forward, if standing on left pad → turn left, if standing on right pad → turn right.",
+      grid: ["........", "......F.", "..T.....", "...r..l.", ".T......", ".....T..", "...l....", "........"],
+      start: [0, 6, "E"], goal: {}, tools: ["forward", "turn", "until", "ifon"],
+    },
+    {
+      id: "b28", stage: 2, title: "Fix the Function", par: 8,
+      story: "A function is a set of blocks with a name. My 'build bridge' function has a bug: I fall in the water! Fix it.",
+      hint: "In 'build bridge', place the plank FIRST, then move forward.",
+      grid: ["...~~...", ".T.~~...", "...~~...", "...~~...", "...~~.F.", "...~~...", ".T.~~.T.", "...~~..."],
+      start: [1, 4, "E"], goal: {}, tools: ["forward", "turn", "place", "call:build bridge"],
+      starterBlocks: ["forward", ["call", "build bridge"], ["call", "build bridge"], "forward", "forward", { def: "build bridge", body: ["forward", ["place", "plank"]] }],
+    },
+    {
+      id: "b29", stage: 2, title: "Two Rivers", par: 9,
+      story: "The 'build bridge' function is ready. Use it twice to cross both rivers. Write it once, use it many times!",
+      hint: "move forward, build bridge, move forward, build bridge, move forward.",
+      grid: ["..~~.~~.", "..~~.~~.", ".T~~.~~.", "..~~.~~.", "..~~.~~F", "..~~.~~.", "..~~.~~.", "..~~.~~."],
+      start: [0, 4, "E"], goal: {}, tools: ["forward", "call:build bridge"],
+      starterBlocks: [{ def: "build bridge", body: [["repeat", 2, [["place", "plank"], "forward"]]] }],
+    },
+    {
+      id: "b50", stage: 2, title: "Lava Crossing", par: 7,
+      story: "Two lava pools, the same shape. Make your OWN function to cross one pool, then call it twice.",
+      hint: "define my function: repeat 2 (place stone, move forward), then move forward. Under when run: my function, my function.",
+      grid: ["........", "...T....", "TTTTTTTT", ".^^.^^F.", "TTTTTTTT", "........", "......T.", "........"],
+      start: [0, 3, "E"], goal: {}, tools: ["forward", "place", "repeat", "function", "call:my function"],
+    },
+    // ---------------- Game Designer (events)
+    {
+      id: "e1", stage: 1, mode: "events", title: "Wake Up, Chicks!", par: 4, time: 10,
+      story: "These chicks are frozen! Snap 'move forward' blocks under 'when chick appears' so every chick walks.",
+      hint: "when chick appears: move forward, move forward, move forward. Then press Run.",
+      grid: ["........", "......T.", "........", "......T.", ".T......", "........", "......T.", "........"],
+      start: [7, 7, "N"], creatures: [["chick", 1, 2, "E"], ["chick", 1, 5, "E"]],
+      goal: { moved: { kind: "chick", n: 3 }, events: { en: "make every chick take 3 steps", ar: "اجعل كل صوص يمشي ٣ خطوات" } },
+      tools: ["ev_spawned:chick", "ev_move", "ev_turn"],
+    },
+    {
+      id: "e2", stage: 1, mode: "events", title: "Forever Walk", par: 3, time: 12,
+      story: "In games, animals keep walking. 'forever' repeats its blocks for as long as the game runs.",
+      hint: "when chick appears: forever → move forward.",
+      grid: ["........", "........", "...T....", "........", "........", "....T...", "........", "........"],
+      start: [7, 7, "N"], creatures: [["chick", 0, 1, "E"], ["chick", 7, 6, "W"]],
+      goal: { moved: { kind: "chick", n: 10 }, need: ["ev_forever"], events: { en: "make the chicks walk forever", ar: "اجعل الصيصان تمشي إلى الأبد" } },
+      tools: ["ev_spawned:chick", "ev_forever", "ev_move", "ev_turn"],
+    },
+    {
+      id: "e4", stage: 1, mode: "events", player: true, title: "Gem Goats", par: 2, time: 60,
+      story: "Now YOU play! Make a rule: when Bolt touches a goat, the goat drops a gem. Then walk Bolt with the arrow keys.",
+      hint: "when Bolt touches goat: drop a gem. Run, then walk to each goat and pick up the gem.",
+      grid: ["........", ".T......", "........", "......T.", "........", "........", ".T......", "........"],
+      start: [0, 7, "N"], creatures: [["goat", 2, 2, "E"], ["goat", 5, 2, "W"], ["goat", 3, 5, "E"]],
+      goal: { gems: 3, events: { en: "collect 3 gems from the goats", ar: "اجمع ٣ جواهر من الماعز" } },
+      tools: ["ev_touch:bolt:goat", "ev_drop", "ev_score"],
+    },
+    {
+      id: "e11", stage: 1, mode: "events", kind: "project", player: true, title: "Project: Chick Farm", par: 6, time: 60,
+      story: "Make your own farm game! The chicks walk around forever, and each one drops a gem when Bolt touches it.",
+      hint: "when chick appears: forever (move forward, turn random). when Bolt touches chick: drop a gem.",
+      grid: ["........", "........", "..T..T..", "........", "........", "..T..T..", "........", "........"],
+      start: [0, 7, "N"], creatures: [["chick", 1, 1, "E"], ["chick", 6, 3, "W"], ["chick", 3, 6, "N"]],
+      goal: { gems: 4, need: ["ev_forever"], events: { en: "chicks walk forever and Bolt collects 4 gems", ar: "الصيصان تمشي إلى الأبد ويجمع بولت ٤ جواهر" } },
+      tools: ["ev_spawned:chick", "ev_touch:bolt:chick", "ev_forever", "ev_move", "ev_turn:random", "ev_drop"],
+    },
+    {
+      id: "e3", stage: 2, mode: "events", title: "Wander Around", par: 4, time: 25,
+      story: "These chicks walk in a straight line, which looks robotic. Games use RANDOM turns to make animals look alive.",
+      hint: "when chick appears: forever (move forward, turn random).",
+      grid: ["........", ".TTTTTT.", ".T....T.", ".T....T.", ".T....T.", ".T....T.", ".TTTTTT.", "........"],
+      start: [0, 7, "N"], creatures: [["chick", 2, 2, "E"], ["chick", 5, 5, "W"]],
+      goal: { tiles: { kind: "chick", n: 7 }, need: ["ev_forever"], events: { en: "every chick visits 7 different squares", ar: "كل صوص يزور ٧ مربعات مختلفة" } },
+      tools: ["ev_spawned:chick", "ev_forever", "ev_move", "ev_turn"],
+    },
+    {
+      id: "e5", stage: 2, mode: "events", player: true, title: "Lead the Goats", par: 3, time: 60,
+      story: "The goats are lost. Make them follow Bolt, then lead them into the yellow meadow.",
+      hint: "when goat appears: forever → move toward Bolt. Then walk Bolt into the meadow.",
+      grid: ["........", "........", "....T...", "........", ".T......", ".....,,,", "..T..,,,", ".....,,,"],
+      start: [3, 3, "E"], creatures: [["goat", 1, 1, "E"], ["goat", 2, 1, "E"], ["goat", 0, 2, "E"]],
+      goal: { herd: { kind: "goat", area: [5, 5, 7, 7] }, events: { en: "lead every goat into the meadow", ar: "قُد كل الماعز إلى المرج" } },
+      tools: ["ev_spawned:goat", "ev_forever", "ev_toward:bolt", "ev_move"],
+    },
+    {
+      id: "e6", stage: 2, mode: "events", title: "Guard Bot", par: 5, time: 25,
+      story: "Glitch bugs got into the garden! Program the guard bot to chase the bugs, and make each bug disappear when it is caught.",
+      hint: "when guard bot appears: forever → move toward a glitch bug. when guard bot touches glitch bug: disappear.",
+      grid: ["........", "..T.....", "........", "........", ".....T..", "........", "........", "......T."],
+      start: [7, 0, "S"], creatures: [["guard", 0, 4, "E"], ["bug", 2, 0, "E"], ["bug", 6, 2, "E"], ["bug", 4, 6, "E"]],
+      goal: { cleared: "bug", events: { en: "catch every glitch bug", ar: "أمسك كل حشرات الخلل" } },
+      tools: ["ev_spawned:guard", "ev_touch:guard:bug", "ev_forever", "ev_toward:bug", "ev_move", "ev_vanish"],
+    },
+    {
+      id: "e7", stage: 2, mode: "events", title: "Spawn Party", par: 7, time: 15,
+      story: "Fill the world yourself! 'when game starts' runs once at the beginning. Spawn chicks there, then make them wander.",
+      hint: "when game starts: repeat 3 → spawn chick. when chick appears: forever (move forward, turn random).",
+      grid: ["........", ".T....T.", "........", "........", "........", "........", ".T....T.", "........"],
+      start: [0, 7, "N"],
+      goal: { spawned: { kind: "chick", n: 3 }, moved: { kind: "chick", n: 4 }, events: { en: "spawn 3 chicks that walk around", ar: "اصنع ٣ صيصان تمشي في المكان" } },
+      tools: ["ev_start", "ev_repeat", "ev_spawn:chick", "ev_spawned:chick", "ev_forever", "ev_move", "ev_turn:random"],
+    },
+    {
+      id: "e8", stage: 2, mode: "events", player: true, title: "Spark Tag", par: 4, time: 60,
+      story: "Games keep score! When Bolt touches a spark, add 1 to the score, make the spark disappear and spawn a new one.",
+      hint: "when Bolt touches spark: add 1 to score, spawn spark, disappear.",
+      grid: ["........", "...T....", "........", ".T....T.", "........", "....T...", "........", "........"],
+      start: [0, 7, "N"], creatures: [["spark", 5, 1, "E"], ["spark", 2, 5, "E"]],
+      goal: { score: 5, events: { en: "score 5 points", ar: "اجمع ٥ نقاط" } },
+      tools: ["ev_touch:bolt:spark", "ev_score", "ev_spawn:spark", "ev_vanish", "ev_spawned:spark", "ev_forever", "ev_move", "ev_turn:random"],
+    },
+    {
+      id: "e10", stage: 2, mode: "events", kind: "project", title: "Project: Bug Patrol", par: 13, time: 45,
+      story: "Design a whole game: bugs appear and wander, the guard bot chases them and scores a point for every bug it catches.",
+      hint: "game starts: repeat 4 spawn bug. bug appears: forever (move, turn random). guard appears: forever move toward bug. guard touches bug: add 1 to score, disappear.",
+      grid: ["........", ".T......", "......T.", "........", "........", ".T......", "......T.", "........"],
+      start: [7, 7, "N"], creatures: [["guard", 3, 3, "E"]],
+      goal: { spawned: { kind: "bug", n: 4 }, score: 4, events: { en: "spawn 4 wandering bugs and let the guard catch them for 4 points", ar: "اصنع ٤ حشرات تتجول ودع الحارس يمسكها ليجمع ٤ نقاط" } },
+      tools: ["ev_start", "ev_spawned:bug", "ev_spawned:guard", "ev_touch:guard:bug", "ev_repeat", "ev_forever", "ev_spawn:bug", "ev_move", "ev_turn:random", "ev_toward:bug", "ev_score", "ev_vanish"],
+    },
+    {
+      id: "e12", stage: 2, mode: "events", kind: "project", player: true, title: "Project: Spark Hunt", par: 10, time: 60,
+      story: "Build a chase game: sparks appear when the game starts and fly around. Catch them with Bolt to score!",
+      hint: "game starts: repeat 3 spawn spark. spark appears: forever (move forward, turn random). Bolt touches spark: add 1 to score, disappear.",
+      grid: ["........", ".T....T.", "........", "...TT...", "........", "........", ".T....T.", "........"],
+      start: [0, 7, "N"],
+      goal: { spawned: { kind: "spark", n: 3 }, score: 3, events: { en: "spawn 3 flying sparks and catch them all", ar: "اصنع ٣ شرارات طائرة وامسكها كلها" } },
+      tools: ["ev_start", "ev_spawned:spark", "ev_touch:bolt:spark", "ev_repeat", "ev_forever", "ev_spawn:spark", "ev_move", "ev_turn:random", "ev_score", "ev_vanish"],
+    },
+    // ---------------- unit projects (new units)
+    {
+      id: "b35", stage: 1, kind: "project", title: "Project: Little House", par: 8,
+      story: "Build the wall of a little house, chop the tree in the way, then go to the flag!",
+      hint: "Repeat 3 times: turn right, place, turn left, move forward. Then mine, move forward, move forward.",
+      grid: ["........", ".T....T.", ".....TF.", "........", "........", "........", ".T....T.", "........"],
+      start: [1, 2, "E"], goal: { build: [[1, 3], [2, 3], [3, 3]], collect: { wood: 1 } }, tools: ["forward", "turn", "mine", "place", "repeat"],
+    },
+    {
+      id: "b36", stage: 2, kind: "project", title: "Project: Island Hopper", par: 8,
+      story: "Water, a rock and a turn pad. Write ONE loop that handles everything: mine rocks, bridge water, walk, and turn on the pad.",
+      hint: "repeat until flag: if rock ahead → mine. if water ahead → place plank, else → move forward. if standing on right pad → turn right.",
+      grid: ["........", ".,~.~.r.", "TTTTTT.T", "~~~~~~~~", ",,,,,,.,", "......R.", "......F.", "........"],
+      start: [0, 1, "E"], goal: { collect: { stone: 1 } }, tools: ["forward", "turn", "mine", "place", "until", "if", "ifelse", "ifon"],
+    },
   ],
   python: [
     // ---------------- Stage 3 · Grades 7–9
@@ -396,6 +576,40 @@ window.LEVELS = {
       start: [0, 6, "E"], goal: { collect: { gem: 1, stone: 1, wood: 1 } },
       starter: "def clear():\n    what = hero.ahead()\n    # check for water, lava, tree, rock and ore here\n\nfor steps in [6, 4]:\n    for i in range(steps):\n        clear()\n        hero.move()\n    hero.turn_left()\n",
     },
+
+    // ---------------- Unit 5: debugging and smart paths
+    {
+      id: "p19", stage: 3, title: "Bug Hunt", par: 3,
+      story: "This program has 3 bugs. Read the error messages, find each bug and fix it.",
+      hint: "Python is case-sensitive: move, not Move. Bolt must turn LEFT. Count the squares to the flag: 3.",
+      grid: ["........", "......T.", "....F...", "........", "..T.....", "........", "........", ".T......"],
+      start: [1, 5, "E"], goal: {},
+      starter: "# This program has 3 bugs. Find them and fix them!\nhero.Move(3)\nhero.turn_right()\nhero.move(2)\n",
+    },
+    {
+      id: "p20", stage: 3, title: "Pad Path", par: 6,
+      story: "hero.on() tells you what Bolt is standing on: \"left\", \"right\" or \"none\". Follow the turn pads to the flag.",
+      hint: "while not hero.at_goal(): move, then if hero.on() == \"left\": turn left, elif hero.on() == \"right\": turn right.",
+      grid: ["........", "......F.", "..T.....", "...r..l.", ".T......", ".....T..", "...l....", "........"],
+      start: [0, 6, "E"], goal: {},
+      starter: "while not hero.at_goal():\n    hero.move()\n    # check the pad Bolt is standing on\n",
+    },
+    {
+      id: "p21", stage: 3, title: "Fix the Function", par: 7,
+      story: "The bridge() function has a bug, so Bolt falls into the river. Fix the function, then finish the program.",
+      hint: "Inside bridge(): place the plank first, then move. After two bridges, move 2 more squares.",
+      grid: ["...~~...", ".T.~~...", "...~~...", "...~~...", "...~~.F.", "...~~...", ".T.~~.T.", "...~~..."],
+      start: [1, 4, "E"], goal: {},
+      starter: "def bridge():\n    hero.move()\n    hero.place(\"plank\")\n\nhero.move()\nbridge()\nbridge()\n",
+    },
+    {
+      id: "p34", stage: 3, kind: "project", title: "Project: Pad Maze", par: 10,
+      story: "One loop for the whole island: mine rocks, bridge water, walk, and turn on the turn pad.",
+      hint: "while not at goal: what = hero.ahead(); water → place, rock → mine, else move. Then if hero.on() == \"right\": turn right.",
+      grid: ["........", ".,~.~.r.", "TTTTTT.T", "~~~~~~~~", ",,,,,,.,", "......R.", "......F.", "........"],
+      start: [0, 1, "E"], goal: { collect: { stone: 1 } },
+      starter: "while not hero.at_goal():\n    what = hero.ahead()\n    # handle water, rock and empty squares\n",
+    },
   ],
 };
 
@@ -406,12 +620,16 @@ window.COURSES = [
     units: [
       { title: { en: "First Steps", ar: "الخطوات الأولى" }, levels: ["b15", "b16", "b17", "b20"], project: "b30", quiz: "q11" },
       { title: { en: "Turns, Chops and Loops", ar: "استدارات وقطع وتكرار" }, levels: ["b18", "b19", "b21", "b22"], project: "b31", quiz: "q12" },
+      { title: { en: "Builders and Bug Fixers", ar: "البنّاؤون ومصلحو الأخطاء" }, levels: ["b23", "b24", "b25"], project: "b35", quiz: "q13" },
+      { title: { en: "Game Maker", ar: "صانع الألعاب" }, levels: ["e1", "e2", "e4"], project: "e11", quiz: "q14" },
     ], final: "b40" },
   { n: 2, track: "blocks", grades: "4–6", path: "/grades-4-6", name: { en: "Explorers", ar: "المستكشفون" },
     units: [
       { title: { en: "Paths and Actions", ar: "الطرق والأفعال" }, levels: ["b1", "b2", "b9", "b3", "b10"], project: "b32", quiz: "q21" },
       { title: { en: "Loops and Bridges", ar: "التكرار والجسور" }, levels: ["b4", "b5", "b11", "b6", "b12"], project: "b33", quiz: "q22" },
       { title: { en: "Smart Code", ar: "الكود الذكي" }, levels: ["b7", "b13", "b8", "b14"], project: "b34", quiz: "q23" },
+      { title: { en: "Choices, Pads and Functions", ar: "الاختيارات والألواح والدوال" }, levels: ["b26", "b27", "b28", "b29", "b50"], project: "b36", quiz: "q24" },
+      { title: { en: "Game Designer", ar: "مصمم الألعاب" }, levels: ["e3", "e5", "e6", "e7", "e8"], project: "e10", quiz: "q25" },
     ], final: "b41" },
   { n: 3, track: "python", grades: "7–9", path: "/grades-7-9", name: { en: "Python Coders", ar: "مبرمجو بايثون" },
     units: [
@@ -419,5 +637,12 @@ window.COURSES = [
       { title: { en: "Loops", ar: "الحلقات" }, levels: ["p3", "p11", "p12", "p13", "p5"], project: "p31", quiz: "q32" },
       { title: { en: "Decisions and Functions", ar: "القرارات والدوال" }, levels: ["p4", "p17", "p6", "p14"], project: "p32", quiz: "q33" },
       { title: { en: "Data and Toolkits", ar: "البيانات وصناديق الأدوات" }, levels: ["p15", "p16", "p18"], project: "p33", quiz: "q34" },
+      { title: { en: "Debugging and Smart Paths", ar: "تصحيح الأخطاء والطرق الذكية" }, levels: ["p19", "p20", "p21"], project: "p34", quiz: "q35" },
     ], final: "p40" },
+  // ---------------- short stand-alone courses (one topic each, open to all ages)
+  { n: 4, track: "blocks", grades: "2–12", path: "/game-designer", mini: true, name: { en: "Game Designer", ar: "مصمم الألعاب" },
+    units: [
+      { title: { en: "Creatures and Events", ar: "المخلوقات والأحداث" }, levels: ["e1", "e2", "e3", "e4"], project: "e11", quiz: "q14" },
+      { title: { en: "Chase, Spawn and Score", ar: "المطاردة والإظهار والنقاط" }, levels: ["e5", "e6", "e7", "e8"], project: "e12", quiz: "q25" },
+    ], final: "e10" },
 ];

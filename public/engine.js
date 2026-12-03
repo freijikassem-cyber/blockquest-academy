@@ -17,7 +17,7 @@
         this.ground.push([]); this.obj.push([]);
         for (let x = 0; x < N; x++) {
           const ch = level.grid[y][x];
-          this.ground[y][x] = ch === "~" ? "water" : ch === "^" ? "lava" : ch === "," ? "sand" : "grass";
+          this.ground[y][x] = ch === "~" ? "water" : ch === "^" ? "lava" : ch === "," ? "sand" : ch === "l" ? "padL" : ch === "r" ? "padR" : "grass";
           this.obj[y][x] = ch === "T" ? "tree" : ch === "R" ? "rock" : ch === "O" ? "ore" : ch === "*" ? "gem" : null;
           if (ch === "F") this.flag = [x, y];
         }
@@ -35,6 +35,9 @@
       const g = this.ground[y][x];
       return g === "water" || g === "lava" ? g : "empty";
     }
+    // what Bolt is standing on: "left" / "right" for turn pads, otherwise "none"
+    under() { const g = this.ground[this.hero.y][this.hero.x]; return g === "padL" ? "left" : g === "padR" ? "right" : "none"; }
+    built() { return (this.level.goal.build || []).filter(([x, y]) => this.obj[y][x] === "rock").length; }
     atGoal() { return !!this.flag && this.hero.x === this.flag[0] && this.hero.y === this.flag[1]; }
     emit(ev) { ev.block = this.block; this.events.push(ev); }
     act(kind, arg) {
@@ -71,6 +74,8 @@
       const need = this.level.goal.collect || {};
       const missing = [];
       for (const k in need) if (this.inv[k] < need[k]) missing.push(`${need[k] - this.inv[k]} more ${ITEM_NAMES[k]}`);
+      const build = this.level.goal.build || [];
+      if (this.built() < build.length) missing.push(`${build.length - this.built()} more blocks on the build spots`);
       if (this.flag && !this.atGoal()) missing.push("to reach the flag");
       return { done: !this.dead && missing.length === 0, missing };
     }
@@ -79,6 +84,7 @@
   function goalText(level) {
     const need = level.goal.collect || {}, parts = [];
     for (const k in need) parts.push(`collect ${need[k]} ${ITEM_NAMES[k]}`);
+    if (level.goal.build) parts.push(`build on the ${level.goal.build.length} dashed spots`);
     if (level.grid.some((r) => r.includes("F"))) parts.push("reach the flag");
     const s = parts.join(" and ");
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -166,6 +172,10 @@
       ctx.imageSmoothingEnabled = false;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) this.tile(ctx, x, y, now);
       if (this.flag) this.drawFlag(ctx, this.flag[0] * T, this.flag[1] * T, now);
+      for (const [bx, by] of this.level.goal?.build || []) if (this.obj[by][bx] !== "rock") {
+        ctx.strokeStyle = `rgba(255,255,255,${0.55 + Math.sin(now / 250) * 0.25})`; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+        ctx.strokeRect(bx * T + 6.5, by * T + 6.5, T - 13, T - 13); ctx.setLineDash([]);
+      }
       // objects and hero, back to front
       const hy = Math.round(this.hero.fy);
       for (let y = 0; y < N; y++) {
@@ -178,6 +188,7 @@
       }
       ctx.globalAlpha = 1;
       this.particles = this.particles.filter((p) => p.life > 0);
+      if (this.extraDraw) this.extraDraw(ctx, now); // Game Designer creatures, score and timer
     }
     tile(ctx, x, y, now) {
       const g = this.ground[y][x], px = x * T, py = y * T;
@@ -198,6 +209,14 @@
           ctx.fillStyle = i % 2 ? "#ffd23f" : "#ff8a2b";
           ctx.fillRect(px + ((hash(x, y, i) * 44) | 0) + 4, py + ((hash(y, x, i + 5) * 44) | 0) + 4, s | 0, s | 0);
         }
+      } else if (g === "padL" || g === "padR") {
+        ctx.fillStyle = (x + y) % 2 ? "#63b84f" : "#5cae49"; ctx.fillRect(px, py, T, T);
+        ctx.fillStyle = "#c9b27a"; rr(ctx, px + 6, py + 6, T - 12, T - 12, 8); ctx.fill();
+        ctx.fillStyle = "#a88f55"; rr(ctx, px + 6, py + T - 14, T - 12, 8, 4); ctx.fill();
+        ctx.fillStyle = g === "padL" ? "#2f6fd6" : "#e0602b";
+        ctx.save(); ctx.translate(px + 30, py + 28); if (g === "padR") ctx.scale(-1, 1);
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-2, -11); ctx.lineTo(-2, -4); ctx.lineTo(12, -4); ctx.lineTo(12, 4); ctx.lineTo(-2, 4); ctx.lineTo(-2, 11); ctx.closePath(); ctx.fill();
+        ctx.restore();
       } else if (g === "plank") {
         ctx.fillStyle = "#b98850"; ctx.fillRect(px, py, T, T);
         ctx.fillStyle = "#8f6535"; for (let i = 0; i < 4; i++) ctx.fillRect(px, py + i * 15, T, 2);
@@ -281,5 +300,5 @@
     }
   }
 
-  window.BQ = { World, Renderer, Stop, GameError, goalText, N, T };
+  window.BQ = Object.assign(window.BQ || {}, { World, Renderer, Stop, GameError, goalText, N, T, DIRS, rr });
 })();

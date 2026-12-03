@@ -70,6 +70,10 @@ const shared = await call("GET", `/api/projects/${proj.share}`);
 ok(shared.title === "My best world" && shared.code === "hero.move(4)" && shared.author === "Sam", "project saves, updates and opens from its share link");
 ok((await call("GET", `/api/play/projects?token=${st.token}`)).length === 1, "project list");
 await call("POST", "/api/play/progress", { token: st.token, levelId: "a1", stars: 3 });
+await call("POST", "/api/play/progress", { token: st.token, levelId: "e3", stars: 3 });
+await call("POST", "/api/play/progress", { token: st.token, levelId: "a8", stars: 3 });
+let blocked3 = false; try { await call("POST", "/api/play/progress", { token: st.token, levelId: "e1", stars: 3 }); } catch (e) { blocked3 = /403/.test(e.message); }
+ok(blocked3, "a Game Designer level of another course is refused");
 const par = await call("GET", `/api/progress?key=${st.pkey}`);
 ok(par.name === "Sam Smoke" && par.tracks.blocks.levels.b1.runs === 2 && par.tracks.blocks.levels.b1.fails === 1 && par.answered === 2 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(par.lastSeen), "parent progress page data");
 ok(!par.tracks.python && par.teacher === "Smoke Teacher", "only the class course on the parent page, with teacher name");

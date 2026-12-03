@@ -177,6 +177,27 @@
     notInClass: "غير مشمول في صفك", notYourCourse: "الصفوف {g} دورة منفصلة وغير مشمولة في صفك. دورتك هي الصفوف {mine}. اسأل معلمك عن الانضمام إلى الصفوف {g}.",
     joinSub: "اكتب رمز الصف من معلمك واسمك.",
   });
+  // building, turn pads, functions, Game Designer
+  Object.assign(S.en, {
+    gBuild: "build on the {n} dashed spots", hBuild: "{n} dashed spots still need a block. Face a spot and use “place”.",
+    tooDeep: "A function keeps calling itself and never stops. Check your functions.", noDef: "You call a function that is not defined. Drag in the purple “define” block and put the steps inside it.", t_padL: "left turn pad", t_padR: "right turn pad",
+    evPlay: "The game is on! Use the arrow keys (or the arrow buttons) to move Bolt.", evWatch: "Watch your creatures follow your rules…",
+    evRestart: "↻ Restart game", workEvents: "Game rules — snap blocks under the yellow event blocks", noEvents: "Drag a yellow event block (like “when … appears”) and snap blocks under it.", evTime: "Not yet!", dpadTip: "Move Bolt with the arrow keys",
+    mNeed: "Use the “{b}” block.", mMoved: "Every {k} must take at least {n} steps.", mTiles: "Every {k} must visit {n} different squares. Try turning.",
+    mSpawned: "Spawn at least {n} of: {k}.", mGems: "Bolt still needs {n} more gems.", mScore: "Reach a score of {n}.",
+    mCleared: "There are still some of: {k}.", mHerd: "Every {k} must be inside the yellow meadow.",
+    ref9: "\"left\" or \"right\" when Bolt stands on a turn pad, otherwise \"none\".",
+  });
+  Object.assign(S.ar, {
+    gBuild: "ابنِ على المربعات المنقّطة الـ{n}", hBuild: "ما زال {n} من المربعات المنقّطة يحتاج إلى قطعة. انظر إلى المربع واستخدم “place”.",
+    tooDeep: "هناك دالة تستدعي نفسها ولا تتوقف أبداً. راجع دوالك.", noDef: "أنت تستدعي دالة غير معرَّفة. اسحب قطعة “define” وضع الخطوات داخلها.", t_padL: "لوح استدارة لليسار", t_padR: "لوح استدارة لليمين",
+    evPlay: "بدأت اللعبة! استخدم مفاتيح الأسهم (أو أزرار الأسهم) لتحريك بولت.", evWatch: "شاهد مخلوقاتك تتبع قواعدك…",
+    evRestart: "↻ أعد اللعبة", workEvents: "قواعد اللعبة — ضع القطع تحت قطع الأحداث الصفراء", noEvents: "اسحب قطعة حدث صفراء (مثل “when … appears”) وضع القطع تحتها.", evTime: "ليس بعد!", dpadTip: "حرّك بولت بمفاتيح الأسهم",
+    mNeed: "استخدم قطعة “{b}”.", mMoved: "يجب أن يمشي كل {k} {n} خطوات على الأقل.", mTiles: "يجب أن يزور كل {k} {n} مربعات مختلفة. جرّب الاستدارة.",
+    mSpawned: "اصنع {n} على الأقل من: {k}.", mGems: "ما زال بولت يحتاج {n} جواهر أخرى.", mScore: "صِل إلى نتيجة {n}.",
+    mCleared: "ما زال هناك بعض: {k}.", mHerd: "يجب أن يكون كل {k} داخل المرج الأصفر.",
+    ref9: "\"left\" أو \"right\" عندما يقف بولت على لوح استدارة، وإلا \"none\".",
+  });
   const get = () => { try { return localStorage.getItem("bq_lang") === "ar" ? "ar" : "en"; } catch { return "en"; } };
   let lang = get();
   const listeners = [];

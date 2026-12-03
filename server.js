@@ -32,7 +32,7 @@ const isOwner = (email) => OWNERS.includes(String(email).toLowerCase());
 const PKEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // picture passwords for young students (the same list is in public/game.js)
 const PICS = ["dog", "cat", "lion", "frog", "monkey", "panda", "fox", "turtle", "octopus", "unicorn", "bee", "dolphin"];
-const LEVEL_ID = /^[bpaq]\d{1,3}$/;
+const LEVEL_ID = /^[bpaqe]\d{1,3}$/;
 function parseList(v) { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a.filter((x) => LEVEL_ID.test(x)) : []; } catch { return []; } }
 function newPkey() {
   let c = "";
@@ -517,7 +517,7 @@ vendor("/vendor/mammoth", "mammoth");
 vendor("/vendor/xlsx", "xlsx/dist");
 vendor("/vendor/jszip", "jszip/dist");
 // each grade band has its own course page; they all run the play page
-app.get(["/grades-1-3", "/grades-4-6", "/grades-7-9"], (req, res) => res.sendFile(path.join(here, "public", "play.html")));
+app.get(COURSES.map((c) => c.path), (req, res) => res.sendFile(path.join(here, "public", "play.html")));
 app.use(express.static(path.join(here, "public"), { extensions: ["html"] }));
 
 // database or other unexpected errors: log them and answer with JSON instead of an HTML page

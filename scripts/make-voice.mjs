@@ -21,7 +21,7 @@ function speak(text, voice, rate, file) {
     const mp3 = path.join(tmp, "x.mp3");
     const r = String(rate).match(/^[+-]\d+%$/) ? String(rate) : "+0%";
     for (let tries = 0; ; tries++) {
-      try { execFileSync(path.join(root, ".tts-venv", "bin", "edge-tts"), ["--voice", voice, "--rate=" + r, "--text", text, "--write-media", mp3], { stdio: "ignore" }); break; }
+      try { execFileSync(path.join(root, ".tts-venv", "bin", "edge-tts"), ["--voice", voice, "--rate=" + r, "--text", text, "--write-media", mp3], { stdio: "ignore", timeout: 40000 }); break; }
       catch (e) { if (tries >= 3) throw e; execFileSync("sleep", ["2"]); }
     }
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -54,7 +54,7 @@ if (process.argv.includes("--samples")) {
     if (only && !only.includes(id)) continue;
     for (const lang of ["en", "ar"]) {
       const lines = lang === "en" ? lesson.en : lesson.ar.vo;
-      lines.forEach((text, i) => { speak(text, voices[lang][0], voices[lang][1], path.join(out, lang, `${id}_${i + 1}.m4a`)); n++; });
+      lines.forEach((text, i) => { const f = path.join(out, lang, `${id}_${i + 1}.m4a`); if (process.argv.includes("--missing") && fs.existsSync(f)) return; speak(text, voices[lang][0], voices[lang][1], path.join(out, lang, `${id}_${i + 1}.m4a`)); n++; });
     }
     process.stdout.write(".");
   }

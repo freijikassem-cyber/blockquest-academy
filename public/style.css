@@ -252,3 +252,17 @@ details.lesson summary { cursor: pointer; display: flex; gap: 10px; align-items:
 .cert .sig-script { font-family: "Great Vibes", cursive; font-size: 40px; line-height: 1; color: #1d2b6b; }
 .cert .sig-line { display: block; width: 220px; border-top: 1.5px solid #1d2340; margin: 4px 0 6px; }
 .cert .muted-dark { display: block; font-size: 12px; color: #6b7290; }
+
+/* Game Designer arrow pad */
+.dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-areas: "tip tip tip" ". u ." "l d r"; gap: 6px; justify-content: center; margin: 8px 0; }
+.dpad .muted { grid-area: tip; text-align: center; font-size: 13px; }
+.dpad button { width: 44px; height: 40px; border-radius: 10px; border: 0; background: var(--panel2, #2b3a55); color: #fff; font-size: 18px; cursor: pointer; }
+.dpad button:active { transform: scale(.94); }
+.dpad [data-d="0"] { grid-area: u; } .dpad [data-d="3"] { grid-area: l; } .dpad [data-d="2"] { grid-area: d; } .dpad [data-d="1"] { grid-area: r; }
+
+/* AI Lab: judge activities */
+.ai-cap { display: block; font-size: 11px; font-weight: 800; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+.ai-judge { display: flex; flex-direction: column; gap: 8px; }
+.ai-jrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--panel2); border: 2px solid transparent; }
+.ai-jrow.ok { border-color: var(--green); } .ai-jrow.bad { border-color: var(--pink); }
+.ai-je { font-size: 26px; } .ai-jt { flex: 1; min-width: 180px; font-weight: 700; } .ai-jb { display: flex; gap: 6px; flex-wrap: wrap; }

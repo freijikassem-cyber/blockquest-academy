@@ -135,6 +135,27 @@ window.TEACH = {
       unplugged: "Students write their plan on paper first (arrows or code), swap with a partner, and trace each other's plan on the map.",
       check: "Which idea from this unit did your solution use, and where?",
     },
+    debugging: {
+      name: "Debugging", idea: "A bug is a mistake in a program. Debugging means running the program, watching where it goes wrong, and fixing that part. Every programmer does it.",
+      vocab: ["bug", "debug", "test", "fix"],
+      warmup: "Read a ‘recipe’ for making a sandwich with one step in the wrong order. Ask the class to spot and fix the bug.",
+      unplugged: "Give pairs a printed path program with one wrong arrow. One partner traces it on a grid; together they find and fix the mistake.",
+      check: "How did you find the bug: by reading the code, or by running it and watching?",
+    },
+    events: {
+      name: "Events (game design)", idea: "An event is something that happens while a program runs: a creature appears, the game starts, the player touches something. Event blocks run their code every time that event happens.",
+      vocab: ["event", "forever", "spawn", "random", "score"],
+      warmup: "Play ‘When I clap, you jump. When I stomp, you sit.’ Each signal is an event; each action is the code it runs.",
+      unplugged: "Design a playground game on paper as rules: ‘when the whistle blows → …’, ‘when someone is tagged → …’. Swap rules and play.",
+      check: "Which block runs once, and which blocks run again and again? (when game starts vs. forever / when … touches …)",
+    },
+    aiLiteracy: {
+      name: "AI literacy: checking AI", idea: "AI can be wrong while sounding sure, can make fake pictures, and should never be given private information. People must check and stay in charge.",
+      vocab: ["fact-check", "fake / AI-generated", "privacy", "trusted source", "human oversight"],
+      warmup: "Read three ‘AI answers’ aloud, one of them wrong. Ask: how could we check which one is true?",
+      unplugged: "Sort printed cards into ‘OK to share’ and ‘keep private’, then discuss why.",
+      check: "Why should a person always check what an AI says before using it?",
+    },
     ai: {
       name: "Artificial intelligence: learning from examples", idea: "An AI learns from labelled examples instead of written rules. What it learns depends on the data it is given.",
       vocab: ["artificial intelligence", "training data", "label", "test", "bias"],
@@ -150,6 +171,9 @@ window.TEACH = {
     b6: "building", b12: "repeat", b7: "conditions", b13: "conditions", b8: "until", b14: "until",
     p1: "pyBasics", p8: "pyBasics", p2: "pyBasics", p9: "building", p10: "variables", p3: "forloop", p11: "forloop", p12: "forloop",
     p4: "conditions", p13: "whileloop", p5: "whileloop", p6: "functions", p14: "parameters", p15: "lists", p16: "variables", p17: "choices", p18: "returns",
-    a1: "ai", a2: "ai", a3: "ai", a4: "ai", a5: "ai",
+    a1: "ai", a2: "ai", a3: "ai", a4: "ai", a5: "ai", a6: "aiLiteracy", a7: "aiLiteracy", a8: "aiLiteracy", a9: "ai", a10: "ai",
+    b23: "debugging", b24: "building", b25: "debugging", b26: "conditions", b27: "conditions", b28: "functions", b29: "functions", b50: "functions",
+    e1: "events", e2: "events", e3: "events", e4: "events", e5: "events", e6: "events", e7: "events", e8: "events", e10: "events", e11: "events", e12: "events",
+    p19: "debugging", p20: "choices", p21: "debugging",
   },
 };
