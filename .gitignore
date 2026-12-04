@@ -4,3 +4,7 @@ data
 .tts-venv/
 .DS_Store
 *.log
+cf/assets
+cf/course-data.gen.js
+.wrangler
+.dev.vars

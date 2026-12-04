@@ -1,5 +1,5 @@
 // Copy the local demo teacher + "ICT Demo Bank" questions to a running site (e.g. the live one):
-//   node scripts/seed-demo.mjs https://your-site.onrender.com
+//   node scripts/seed-demo.mjs https://blockquest.freijiacademy.com
 // Uses the email/password in data/demo-account.txt (never printed) and prints the new class code.
 import fs from "node:fs";
 import path from "node:path";
@@ -30,6 +30,6 @@ async function call(method, url, body, allow = []) {
 const reg = await call("POST", "/api/register", { name: teacherName, email, password }, [409]);
 if (reg.status === 409) await call("POST", "/api/login", { email, password });
 const existing = (await call("GET", "/api/banks")).data.find((b) => b.title === bank.title);
-const target = existing || (await call("POST", "/api/banks", { title: bank.title, grade: bank.grade })).data;
+const target = existing || (await call("POST", "/api/banks", { title: bank.title, grade: bank.grade, course: bank.course || 2 })).data;
 if (!existing) await call("POST", `/api/banks/${target.id}/questions`, { questions });
 console.log(`demo teacher ${email} ready; bank "${target.title}" class code ${target.code}; ${existing ? "already existed" : questions.length + " questions added"}`);

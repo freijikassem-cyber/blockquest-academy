@@ -3,27 +3,33 @@ import express from "express";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { openDb } from "./db.js";
-import vm from "node:vm";
-import fs from "node:fs";
+// "#db" and "#course-data" resolve to the Node versions here, and to the Cloudflare versions (cf/) in the Worker
+// build: see "imports" in package.json.
+import { openDb } from "#db";
+import { COURSES, AI_IDS } from "#course-data";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+let here = "/";
+try { here = path.dirname(fileURLToPath(import.meta.url)); } catch {}
 const PORT = process.env.PORT || 4173;
-const db = await openDb({ d1Url: process.env.D1_URL, d1Key: process.env.D1_KEY, url: process.env.DATABASE_URL, password: process.env.DB_PASSWORD, dir: process.env.DATA_DIR || path.join(here, "data") });
-console.log("database:", db.kind);
-const get = db.get, all = db.all, run = db.run;
+
+// The database opens on the first request (Cloudflare Workers allow no I/O while the module loads).
+let db = null, dbReady = null;
+function initDb() {
+  if (!dbReady) dbReady = (async () => {
+    const d = await openDb({ url: process.env.DATABASE_URL, password: process.env.DB_PASSWORD, dir: process.env.DATA_DIR || path.join(here, "data") });
+    console.log("database:", d.kind);
+    for (const b of await d.all("SELECT id, grade FROM banks WHERE course IS NULL")) await d.run("UPDATE banks SET course=? WHERE id=?", gradeToCourse(b.grade), b.id);
+    db = d;
+  })().catch((e) => { dbReady = null; throw e; });
+  return dbReady;
+}
+const get = (...a) => db.get(...a), all = (...a) => db.all(...a), run = (...a) => db.run(...a);
 
 // ---------- courses: each class is for ONE grade-level course (paid separately) ----------
-const shared = { window: {} };
-vm.runInNewContext(fs.readFileSync(path.join(here, "public", "levels.js"), "utf8"), shared);
-vm.runInNewContext(fs.readFileSync(path.join(here, "public", "ai.js"), "utf8").replace(/window\.I18N\.lang/g, '"en"'), { window: shared.window, document: {} });
-const COURSES = shared.window.COURSES;
-const AI_IDS = (shared.window.AI_LEVELS || []).map((a) => a.id);
 const courseOf = (n) => COURSES.find((c) => c.n === Number(n));
 // everything a student in this course may play: its levels, projects, quizzes, final project, plus the AI Lab
 const courseIds = (n) => { const c = courseOf(n); return new Set(c ? [...c.units.flatMap((u) => [...u.levels, u.project, u.quiz]), c.final, ...AI_IDS] : AI_IDS); };
 const gradeToCourse = (g) => { const m = String(g || "").match(/(\d)/); const n = m ? Number(m[1]) : 0; return n >= 7 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 2; };
-for (const b of await all("SELECT id, grade FROM banks WHERE course IS NULL")) await run("UPDATE banks SET course=? WHERE id=?", gradeToCourse(b.grade), b.id);
 // teacher accounts: the owner(s) approve new teachers. OWNER_EMAILS = comma-separated list (set on the server).
 const OWNERS = String(process.env.OWNER_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 const DEV = process.env.NODE_ENV !== "production";
@@ -49,6 +55,8 @@ async function pkeyFor(s) {
 }
 const app = express();
 app.use(express.json({ limit: "4mb" }));
+// API calls wait for the database; static files never touch it
+app.use("/api", (req, res, next) => { initDb().then(() => next(), next); });
 
 // ---------- helpers ----------
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString("hex");

@@ -5,7 +5,10 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/smoke-test.mjs"
+    "test": "node scripts/smoke-test.mjs",
+    "build:cf": "node scripts/build-cf.mjs",
+    "dev:cf": "node scripts/build-cf.mjs && wrangler dev",
+    "deploy:cf": "node scripts/build-cf.mjs && wrangler deploy"
   },
   "keywords": [],
   "author": "Kassem Freiji",
@@ -25,5 +28,15 @@
   },
   "engines": {
     "node": ">=22.5"
+  },
+  "imports": {
+    "#db": {
+      "workerd": "./cf/db-binding.js",
+      "default": "./db.js"
+    },
+    "#course-data": {
+      "workerd": "./cf/course-data.gen.js",
+      "default": "./course-data.js"
+    }
   }
 }

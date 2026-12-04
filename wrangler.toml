@@ -1,0 +1,26 @@
+# BlockQuest Academy on Cloudflare: Worker (cf/worker.js) + static files (cf/assets) + D1 database.
+# Deploy: npm run deploy:cf      Local test: npm run dev:cf
+name = "blockquest"
+main = "cf/worker.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+routes = [{ pattern = "blockquest.freijiacademy.com", custom_domain = true }]
+
+[assets]
+directory = "cf/assets"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+[vars]
+NODE_ENV = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "blockquest"
+database_id = "f209bc37-0003-41ad-a216-027a75c3b463"
+
+[observability]
+enabled = true
