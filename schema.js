@@ -37,4 +37,4 @@ CREATE TABLE IF NOT EXISTS attempts(
 `;
 
 // columns added after the first release: [table, column, type]
-export const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"], ["banks", "course", "INTEGER"], ["teachers", "status", "TEXT DEFAULT 'approved'"]];
+export const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"], ["banks", "course", "INTEGER"], ["teachers", "status", "TEXT DEFAULT 'approved'"], ["students", "full", "INTEGER DEFAULT 0"]];

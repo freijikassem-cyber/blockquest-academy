@@ -45,7 +45,7 @@
       // intro
       skip: "Skip ▶▶", play: "Start coding ▶", replay: "↺ Replay", newIdea: "New idea", yourGoal: "Your goal", soundOn: "🔊", soundOff: "🔇",
       // progress page
-      pTitle: "Progress report", pFor: "Progress of {name}", pClass: "Class: {c}", pTeacher: "Teacher: {t}", pLast: "Last played: {d}",
+      pTitle: "Progress report", pFor: "Progress of {name}", pClass: "Class: {c}", pTeacher: "Teacher: {t}", pLast: "Last played: {d}", pFull: "Full course unlocked.", pFree: "Unit 1 of the course is free. To unlock the rest, contact Freiji Academy with this progress code:",
       pLevels: "Levels done", pStars: "Stars", pQuiz: "Quiz score", pGems: "Gems", pTries: "Runs", pNever: "not started", pTry: "{n} runs",
       pShare: "For parents", pShareText: "Give this code or link to your parent. They can see your progress but cannot change anything.",
       pCopy: "Copy link", pCopied: "Copied!", pEnter: "Enter the progress code", pOpen: "Show progress", pBad: "That progress code doesn't work. Check it and try again.",
@@ -92,7 +92,7 @@
       ref4: "يبني جسراً فوق الماء أو الحمم التي أمامه. يمكن أيضاً \"stone\".", ref5: "ماذا يوجد أمامي: \"empty\" أو \"tree\" أو \"rock\" أو \"ore\" أو \"water\" أو \"lava\" أو \"edge\".",
       ref6: "True إذا كان المشي للأمام آمناً.", ref7: "True عندما يقف بولت على العلم.", ref8: "كم معي من \"gem\" أو \"wood\" أو \"stone\".",
       skip: "تخطَّ ◀◀", play: "ابدأ البرمجة ◀", replay: "↺ أعد الشرح", newIdea: "فكرة جديدة", yourGoal: "هدفك", soundOn: "🔊", soundOff: "🔇",
-      pTitle: "تقرير التقدّم", pFor: "تقدّم {name}", pClass: "الصف: {c}", pTeacher: "المعلم: {t}", pLast: "آخر لعب: {d}",
+      pTitle: "تقرير التقدّم", pFor: "تقدّم {name}", pClass: "الصف: {c}", pTeacher: "المعلم: {t}", pLast: "آخر لعب: {d}", pFull: "الدورة الكاملة مفتوحة.", pFree: "الوحدة الأولى من الدورة مجانية. لفتح الباقي تواصل مع أكاديمية فريجي وأرسل رمز التقدم هذا:",
       pLevels: "المستويات المنجزة", pStars: "النجوم", pQuiz: "نتيجة الأسئلة", pGems: "الجواهر", pTries: "المحاولات", pNever: "لم يبدأ", pTry: "{n} محاولة",
       pShare: "لأولياء الأمور", pShareText: "أعطِ هذا الرمز أو الرابط لوليّ أمرك. يستطيع أن يرى تقدّمك لكنه لا يستطيع تغيير أي شيء.",
       pCopy: "انسخ الرابط", pCopied: "تم النسخ!", pEnter: "أدخل رمز التقدّم", pOpen: "اعرض التقدّم", pBad: "رمز التقدّم غير صحيح. راجعه وحاول مرة أخرى.",
@@ -150,6 +150,9 @@
   Object.assign(S.en, {
     chooseCourse: "Choose your course", gradesTag: "GRADES {g}", blocksTag: "BLOCKS",
     courseDone: "{a} of {b} done", unit: "Unit {n}", unitQuiz: "Unit quiz", finalProject: "Final project",
+    freeChip: "Free", fullChip: "Full course",
+    payTitle: "Unit 1 is free. Unlock the full course!", payBtn: "How to unlock", payContact: "Contact Freiji Academy",
+    payText: "To open the other units, the final project and the certificate, ask a parent to contact Freiji Academy and send this progress code: {code}",
     certReady: "Certificate of completion", signedBy: "Signed by Kassem Freiji", certLocked: "Finish every unit and the final project to unlock it.",
     quizHead: "Unit {u} quiz · question {a} of {b}", quizNext: "Next question ▶", quizDone: "Finish ▶", correctShort: "Correct! ✓",
     quizPassTitle: "Quiz passed! 🎉", quizFailTitle: "Almost there!", quizPass: "{s} of {t} correct. The next unit is open!",
@@ -160,6 +163,9 @@
   Object.assign(S.ar, {
     chooseCourse: "اختر دورتك", gradesTag: "الصفوف {g}", blocksTag: "القطع",
     courseDone: "أنجزت {a} من {b}", unit: "الوحدة {n}", unitQuiz: "اختبار الوحدة", finalProject: "المشروع النهائي",
+    freeChip: "مجانية", fullChip: "الدورة الكاملة",
+    payTitle: "الوحدة الأولى مجانية. افتح الدورة الكاملة!", payBtn: "كيف أفتحها؟", payContact: "تواصل مع أكاديمية فريجي",
+    payText: "لفتح باقي الوحدات والمشروع النهائي والشهادة، اطلب من أحد والديك التواصل مع أكاديمية فريجي وإرسال رمز التقدم هذا: {code}",
     certReady: "شهادة إتمام", signedBy: "موقّعة من قاسم فريجي", certLocked: "أنهِ كل الوحدات والمشروع النهائي لتفتحها.",
     quizHead: "اختبار الوحدة {u} · السؤال {a} من {b}", quizNext: "السؤال التالي ◀", quizDone: "إنهاء ◀", correctShort: "صحيح! ✓",
     quizPassTitle: "نجحت في الاختبار! 🎉", quizFailTitle: "اقتربت!", quizPass: "{s} من {t} صحيحة. الوحدة التالية مفتوحة!",

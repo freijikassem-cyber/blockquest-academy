@@ -70,7 +70,11 @@ const shared = await call("GET", `/api/projects/${proj.share}`);
 ok(shared.title === "My best world" && shared.code === "hero.move(4)" && shared.author === "Sam", "project saves, updates and opens from its share link");
 ok((await call("GET", `/api/play/projects?token=${st.token}`)).length === 1, "project list");
 await call("POST", "/api/play/progress", { token: st.token, levelId: "a1", stars: 3 });
-await call("POST", "/api/play/progress", { token: st.token, levelId: "e3", stars: 3 });
+let paidBlocked = false; try { await call("POST", "/api/play/progress", { token: st.token, levelId: "e3", stars: 3 }); } catch (e) { paidBlocked = /403/.test(e.message) && /paid/.test(e.message); }
+ok(paidBlocked, "a level after Unit 1 is refused until the full course is unlocked");
+ok((await call("GET", `/api/play/state?token=${st.token}`)).full === false, "student starts on the free part");
+let notOwner = false; try { await call("POST", "/api/admin/student", { key: st.pkey, full: true }); } catch (e) { notOwner = /403/.test(e.message); }
+ok(notOwner, "only the site owner can unlock the full course");
 await call("POST", "/api/play/progress", { token: st.token, levelId: "a8", stars: 3 });
 let blocked3 = false; try { await call("POST", "/api/play/progress", { token: st.token, levelId: "e1", stars: 3 }); } catch (e) { blocked3 = /403/.test(e.message); }
 ok(blocked3, "a Game Designer level of another course is refused");

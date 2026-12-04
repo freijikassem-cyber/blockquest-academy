@@ -47,6 +47,7 @@
       <div class="card">
         <h1 style="margin-bottom:6px">${esc(T("pFor", { name: data.name }))}</h1>
         <div class="muted">${esc(T("pClass", { c: data.bankTitle }))}${data.teacher ? " · " + esc(T("pTeacher", { t: data.teacher })) : ""}${data.lastSeen ? " · " + esc(T("pLast", { d: "" })) + `<span dir="ltr">${esc(data.lastSeen.slice(0, 10))}</span>`  : ""}</div>
+        <div class="bubble ${data.full ? "good" : "paywall"}" style="margin:12px 0">${data.full ? "✅ " + esc(T("pFull")) : `🔓 ${esc(T("pFree"))} <a href="https://freijiacademy.com/contact.html?lang=${I18N.lang}" target="_blank" rel="noopener">${esc(T("payContact"))}</a> · <b dir="ltr">${esc(key)}</b>`}</div>
         <div class="stats">
           <div class="stat"><b>${done} / ${total}</b>${esc(T("pLevels"))}</div>
           <div class="stat"><b>${starSum} ★</b>${esc(T("pStars"))}</div>

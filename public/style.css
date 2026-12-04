@@ -266,3 +266,8 @@ details.lesson summary { cursor: pointer; display: flex; gap: 10px; align-items:
 .ai-jrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--panel2); border: 2px solid transparent; }
 .ai-jrow.ok { border-color: var(--green); } .ai-jrow.bad { border-color: var(--pink); }
 .ai-je { font-size: 26px; } .ai-jt { flex: 1; min-width: 180px; font-weight: 700; } .ai-jb { display: flex; gap: 6px; flex-wrap: wrap; }
+/* free Unit 1 / paid rest */
+.chip.free { background: #1f9d55; color: #fff; }
+.level.paid { opacity: .75; border-style: dashed; cursor: pointer; }
+.level.paid:hover { opacity: 1; }
+.bubble.paywall { background: #fff4d6; margin: 4px 0 18px; }

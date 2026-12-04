@@ -29,6 +29,8 @@ const get = (...a) => db.get(...a), all = (...a) => db.all(...a), run = (...a) =
 const courseOf = (n) => COURSES.find((c) => c.n === Number(n));
 // everything a student in this course may play: its levels, projects, quizzes, final project, plus the AI Lab
 const courseIds = (n) => { const c = courseOf(n); return new Set(c ? [...c.units.flatMap((u) => [...u.levels, u.project, u.quiz]), c.final, ...AI_IDS] : AI_IDS); };
+// the free part of every course: Unit 1 (its levels, project and quiz). The rest needs the full course (students.full = 1).
+const freeIds = (n) => { const u = courseOf(n)?.units[0]; return new Set(u ? [...u.levels, u.project, u.quiz] : []); };
 const gradeToCourse = (g) => { const m = String(g || "").match(/(\d)/); const n = m ? Number(m[1]) : 0; return n >= 7 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 2; };
 // teacher accounts: the owner(s) approve new teachers. OWNER_EMAILS = comma-separated list (set on the server).
 const OWNERS = String(process.env.OWNER_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
@@ -160,6 +162,23 @@ app.post("/api/admin/teachers/:tid", auth, ownerOnly, async (req, res) => {
   await run("UPDATE teachers SET status=? WHERE id=?", status, Number(req.params.tid));
   if (status !== "approved") await run("DELETE FROM sessions WHERE teacher_id=?", Number(req.params.tid));
   res.json({ ok: true });
+});
+
+// owner: unlock the full course for one student after payment, found by their progress code
+async function byKey(req, res) {
+  const key = String(req.query.key || req.body?.key || "").trim().toUpperCase();
+  const rows = /^[A-Z0-9]{10}$/.test(key) ? await all(`SELECT s.id, s.name, s.full, b.title AS class, b.course, t.name AS teacher
+    FROM students s JOIN banks b ON b.id=s.bank_id JOIN teachers t ON t.id=b.teacher_id WHERE s.pkey=?`, key) : [];
+  if (!rows.length) res.status(404).json({ error: "No student has that progress code." });
+  return rows.length ? { key, rows } : null;
+}
+const keyInfo = ({ key, rows }) => ({ key, name: rows[0].name, class: rows[0].class, teacher: rows[0].teacher,
+  course: courseOf(rows[0].course)?.name || null, full: rows.some((r) => r.full) });
+app.get("/api/admin/student", auth, ownerOnly, async (req, res) => { const f = await byKey(req, res); if (f) res.json(keyInfo(f)); });
+app.post("/api/admin/student", auth, ownerOnly, async (req, res) => {
+  const f = await byKey(req, res); if (!f) return;
+  await run("UPDATE students SET full=? WHERE pkey=?", req.body.full ? 1 : 0, f.key);
+  const again = await byKey(req, res); if (again) res.json(keyInfo(again));
 });
 
 // ---------- question banks ----------
@@ -308,7 +327,7 @@ app.post("/api/generate", approved, async (req, res) => {
 app.get("/api/banks/:id/report", approved, async (req, res) => {
   const bank = await ownBank(req, res); if (!bank) return;
   for (const st of await all("SELECT * FROM students WHERE bank_id=? AND pkey IS NULL", bank.id)) await pkeyFor(st);
-  const students = await all(`SELECT s.id, s.name, s.track, s.gems, s.last_seen, s.pkey, s.pic,
+  const students = await all(`SELECT s.id, s.name, s.track, s.gems, s.last_seen, s.pkey, s.pic, s.full,
       (SELECT COUNT(*) FROM progress WHERE student_id=s.id AND level_id NOT LIKE 'a%' AND level_id NOT LIKE 'q%') AS levels_done,
       (SELECT COALESCE(SUM(stars),0) FROM progress WHERE student_id=s.id AND level_id NOT LIKE 'a%' AND level_id NOT LIKE 'q%') AS stars,
       (SELECT COUNT(*) FROM progress WHERE student_id=s.id AND level_id LIKE 'q%') AS quizzes_passed,
@@ -351,8 +370,9 @@ app.delete("/api/students/:sid", approved, async (req, res) => {
 // may this student save results for this level? (only levels of their class's course, plus the AI Lab)
 async function inCourse(s, levelId, res) {
   const b = await get("SELECT course FROM banks WHERE id=?", s.bank_id);
-  if (courseIds(b?.course).has(levelId)) return true;
-  res.status(403).json({ error: "This level is not part of your class's course." });
+  if (!courseIds(b?.course).has(levelId)) { res.status(403).json({ error: "This level is not part of your class's course." }); return false; }
+  if (s.full || AI_IDS.includes(levelId) || freeIds(b.course).has(levelId)) return true;
+  res.status(403).json({ error: "Unit 1 is free. This part needs the full course.", paid: true });
   return false;
 }
 async function student(req, res) {
@@ -365,7 +385,7 @@ async function playState(s) {
   const bank = await get("SELECT title, grade, locked, course FROM banks WHERE id=?", s.bank_id);
   const teacher = await get("SELECT t.name FROM teachers t JOIN banks b ON b.teacher_id=t.id WHERE b.id=?", s.bank_id);
   const progress = Object.fromEntries((await all("SELECT level_id, stars FROM progress WHERE student_id=?", s.id)).map((r) => [r.level_id, r.stars]));
-  return { token: s.token, pkey: await pkeyFor(s), name: s.name, track: s.track, gems: s.gems, bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", progress, locked: parseList(bank.locked), course: bank.course };
+  return { token: s.token, pkey: await pkeyFor(s), name: s.name, track: s.track, gems: s.gems, bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", progress, locked: parseList(bank.locked), course: bank.course, full: !!s.full };
 }
 app.post("/api/play/join", async (req, res) => {
   if (limited("join:" + req.ip, 30, 60000)) return res.status(429).json({ error: "Too many tries. Wait a minute." });
@@ -507,7 +527,7 @@ app.get("/api/progress", async (req, res) => {
     if ((s.last_seen || "") > last) last = s.last_seen;
     tracks[s.track] = { gems: s.gems, levels };
   }
-  res.json({ name: rows[0].name, bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", lastSeen: last, answered, correct, tracks });
+  res.json({ name: rows[0].name, full: rows.some((r) => r.full), bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", lastSeen: last, answered, correct, tracks });
 });
 
 // ---------- health check (also keeps the free database from pausing: a scheduled job calls it) ----------

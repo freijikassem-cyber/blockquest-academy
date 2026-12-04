@@ -40,6 +40,7 @@
     $("auth").classList.add("hidden");
     $("tname").textContent = me.name; $("tname").classList.remove("hidden"); $("logout").classList.remove("hidden");
     $("ownerBtn").classList.toggle("hidden", !me.owner);
+    $("unlockBtn").classList.toggle("hidden", !me.owner);
     if (me.status !== "approved") {
       $("dash").classList.add("hidden"); $("pending").classList.remove("hidden");
       $("pendingText").textContent = me.status === "blocked" ? "This teacher account has been closed. Contact the site owner." : "Thanks for registering! Your teacher account is waiting for approval by the site owner. You can create classes once it is approved.";
@@ -64,6 +65,35 @@
     document.body.appendChild(box);
     box.querySelector("[data-x]").addEventListener("click", () => box.remove());
     box.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", async () => { await api("POST", `/api/admin/teachers/${b.dataset.id}`, { status: b.dataset.st }); box.remove(); ownerPage(); }));
+  }
+
+  // ---------- owner: unlock the full course for a student who has paid (found by their progress code) ----------
+  $("unlockBtn").addEventListener("click", () => unlockPage());
+  function unlockPage(code = "") {
+    const box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = `<div class="card" style="max-width:560px;width:100%"><div class="row"><h2 style="margin:0">Unlock the full course</h2><span class="spacer"></span><button class="btn ghost small" data-x>Close</button></div>
+      <p class="muted">Unit 1 of every course is free. After a parent pays, type the student's progress code (shown on the student's course page and the parent progress page) and press Unlock.</p>
+      <form class="row" id="ukForm"><input id="ukCode" placeholder="Progress code, e.g. ABCD234XYZ" maxlength="10" style="text-transform:uppercase;flex:1" dir="ltr" value="${esc(code)}"><button class="btn small">Find</button></form>
+      <div id="ukOut" style="margin-top:14px"></div></div>`;
+    document.body.appendChild(box);
+    box.querySelector("[data-x]").addEventListener("click", () => box.remove());
+    const out = box.querySelector("#ukOut");
+    const showInfo = (s) => {
+      out.innerHTML = `<p><b>${esc(s.name)}</b> · ${esc(s.course?.en || "")}<br><span class="muted">Class “${esc(s.class)}” · teacher ${esc(s.teacher)}</span></p>
+        <p>Status: <b class="${s.full ? "ok" : "error"}">${s.full ? "Full course unlocked" : "Free part only (Unit 1)"}</b></p>
+        <button class="btn small ${s.full ? "ghost" : ""}" id="ukToggle">${s.full ? "Lock again (refund)" : "Unlock full course"}</button>`;
+      out.querySelector("#ukToggle").addEventListener("click", async () => {
+        try { showInfo(await api("POST", "/api/admin/student", { key: s.key, full: !s.full })); } catch (e) { out.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+      });
+    };
+    const find = async () => {
+      const key = box.querySelector("#ukCode").value.trim().toUpperCase();
+      if (!key) return;
+      try { showInfo(await api("GET", "/api/admin/student?key=" + encodeURIComponent(key))); } catch (e) { out.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    };
+    box.querySelector("#ukForm").addEventListener("submit", (e) => { e.preventDefault(); find(); });
+    if (code) find();
   }
 
   // ---------- banks ----------
@@ -272,7 +302,7 @@
     const trackName = (t) => (t === "python" ? "Python" : "Blocks");
     $("pane").innerHTML = `<div class="row" style="margin-bottom:12px"><span class="chip">${r.students.length} student entries</span><span class="spacer"></span><button id="refresh" class="btn ghost small">Refresh</button><button id="export" class="btn small">Export CSV</button></div>
       <div class="tablewrap"><table><thead><tr><th>Student</th><th title="Secret picture">🔑</th><th>Track</th><th>Levels</th><th>Quizzes</th><th>Stars</th><th>Gems</th><th>Last active</th><th>Parent code</th><th></th></tr></thead><tbody>
-      ${r.students.map((s) => `<tr><td><a href="#" data-st="${s.id}"><b>${esc(s.name)}</b></a></td><td style="font-size:20px">${PICS[s.pic] || "–"}</td><td>${trackName(s.track)}</td><td><div class="row" style="flex-wrap:nowrap;gap:8px"><b>${s.levels_done} / ${total(s.track)}</b><div class="bar"><b style="width:${pct(s.levels_done, total(s.track))}%"></b></div></div></td><td>${s.quizzes_passed} / ${quizTotal(s.track)}</td><td>${s.stars} / ${total(s.track) * 3}</td><td>💎 ${s.gems}</td><td class="muted">${esc(s.last_seen)}</td><td><a href="/progress#${esc(s.pkey || "")}" target="_blank" style="font-family:ui-monospace,monospace">${esc(s.pkey || "")}</a></td><td><button class="btn ghost small" data-rm="${s.id}" title="Remove this student's results">✕</button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">No students have joined yet. Share the class code from the Share tab.</td></tr>'}
+      ${r.students.map((s) => `<tr><td><a href="#" data-st="${s.id}"><b>${esc(s.name)}</b></a>${s.full ? ' <span class="chip free" title="Full course unlocked">Full</span>' : ""}</td><td style="font-size:20px">${PICS[s.pic] || "–"}</td><td>${trackName(s.track)}</td><td><div class="row" style="flex-wrap:nowrap;gap:8px"><b>${s.levels_done} / ${total(s.track)}</b><div class="bar"><b style="width:${pct(s.levels_done, total(s.track))}%"></b></div></div></td><td>${s.quizzes_passed} / ${quizTotal(s.track)}</td><td>${s.stars} / ${total(s.track) * 3}</td><td>💎 ${s.gems}</td><td class="muted">${esc(s.last_seen)}</td><td><a href="/progress#${esc(s.pkey || "")}" target="_blank" style="font-family:ui-monospace,monospace">${esc(s.pkey || "")}</a></td><td><button class="btn ghost small" data-rm="${s.id}" title="Remove this student's results">✕</button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">No students have joined yet. Share the class code from the Share tab.</td></tr>'}
       </tbody></table></div>
       <p class="muted" style="margin-top:8px">Click a student's name to see each level, their latest code and their projects.</p>
 `;

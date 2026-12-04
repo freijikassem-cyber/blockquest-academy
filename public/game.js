@@ -136,6 +136,11 @@
     const locked = new Set(me.locked || []);
     let open = true;
     const card = (it) => {
+      if (paidLock(it)) {
+        const title = it.kind === "quiz" ? T("unitQuiz") : LV("title", byId(it.id));
+        const icon = it.kind === "quiz" ? "📝" : it.kind === "project" ? "🛠️" : it.kind === "final" ? "🏁" : levels.indexOf(byId(it.id)) + 1;
+        return `<button class="level paid ${it.kind}" data-pay="1"><div class="num">${icon}</div><b>${esc(title)}</b><div class="stars">🔒</div></button>`;
+      }
       const stars = me.progress[it.id] || 0, held = locked.has(it.id) && !stars, enabled = open && !held;
       if (!stars) open = false;
       const lock = held ? "🔐" : "🔒";
@@ -148,8 +153,9 @@
     wrongCourse = null;
     html += course.units.map((u, ui) => {
       const unitItems = items.filter((it) => it.unit === ui), d = unitItems.filter((it) => isDone(it.id)).length;
-      return `<div class="unit"><div class="stage-head"><h2>${esc(T("unit", { n: ui + 1 }))} · ${esc(L(u.title))}</h2><span class="chip" dir="ltr">${d} / ${unitItems.length}</span></div>
+      const head = `<div class="unit"><div class="stage-head"><h2>${esc(T("unit", { n: ui + 1 }))} · ${esc(L(u.title))}</h2>${ui === 0 && !me.full ? `<span class="chip free">${esc(T("freeChip"))}</span>` : ""}${ui > 0 && !me.full ? `<span class="chip">🔒 ${esc(T("fullChip"))}</span>` : ""}<span class="chip" dir="ltr">${d} / ${unitItems.length}</span></div>
         <div class="levels">${unitItems.map(card).join("")}</div></div>`;
+      return head + (ui === 0 && !me.full ? `<div class="bubble paywall"><b>🔓 ${esc(T("payTitle"))}</b><br>${esc(T("payText", { code: me.pkey }))}<br><button class="btn small" data-pay="1" style="margin-top:8px">${esc(T("payBtn"))}</button></div>` : "");
     }).join("");
     const fin = items[items.length - 1];
     html += `<div class="unit final-unit"><div class="stage-head"><h2>🏁 ${esc(T("finalProject"))}</h2></div><div class="levels">${card(fin)}
@@ -168,6 +174,7 @@
     html += `<div class="stage-head"><h2>🛠️ ${esc(T("projTitle"))}</h2><span class="spacer"></span><button class="btn small teal" id="projNew">${esc(T("projNew"))}</button></div>
       <p class="muted" style="margin:-6px 0 10px">${esc(T("projSub"))}</p><div id="projList" class="levels"></div>`;
     $("levels").innerHTML = html;
+    $("levels").querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", payModal));
     $("levels").querySelectorAll(".level[data-i]").forEach((b) => b.addEventListener("click", () => openLevel(Number(b.dataset.i))));
     $("levels").querySelectorAll(".level[data-quiz]").forEach((b) => b.addEventListener("click", () => openQuiz(b.dataset.quiz, Number(b.dataset.unit))));
     $("levels").querySelectorAll(".level[data-ai]").forEach((b) => b.addEventListener("click", () => openAI(Number(b.dataset.ai))));
@@ -275,7 +282,17 @@
   function setWorkTitle() { $("workTitle").textContent = T(level?.mode === "events" && !project ? "workEvents" : trackNow() === "blocks" ? "workBlocks" : "workPython"); }
   function playIntro() { stopRun(); return BQ.Intro.play(level, levelIndex, me.track, goalText()); }
 
+  // Unit 1 is free; the other units and the final project need the full course (unlocked by the site owner after payment)
+  function paidLock(it) { return !me.full && it.unit !== 0; }
+  function payModal() {
+    const url = `https://freijiacademy.com/contact.html?lang=${I18N.lang}`;
+    modal(`<h3>🔓 ${esc(T("payTitle"))}</h3><p>${esc(T("payText", { code: me.pkey }))}</p>
+      <p style="text-align:center;font-size:22px;font-weight:800;letter-spacing:2px" dir="ltr">${esc(me.pkey)}</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn" href="${url}" target="_blank" rel="noopener">${esc(T("payContact"))}</a><button class="btn ghost" id="payClose">${esc(T("toCourse"))}</button></div>`);
+    $("payClose").addEventListener("click", closeModal);
+  }
   function openLevel(i) {
+    if (i >= 0 && !project) { const it = items.find((x) => x.id === levels[i]?.id); if (it && paidLock(it)) { closeModal(); showMap(); return payModal(); } }
     stopRun();
     if (i >= 0) { project = null; levelIndex = i; level = levels[i]; }
     hintShown = false; fails = 0;
