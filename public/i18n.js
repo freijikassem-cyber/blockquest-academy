@@ -169,12 +169,12 @@
   });
   Object.assign(S.en, {
     codeOpensCourse: "Your class code opens your grade level's course.",
-    notInClass: "Not included in your class", notYourCourse: "Grades {g} is a separate course and is not included in your class. Your course is Grades {mine}. Ask your teacher about joining Grades {g}.",
+    notInClass: "Not included in your class", notYourCourse: "“{g}” is a separate course and is not included in your class. Your course is “{mine}”. Ask your teacher about joining “{g}”.",
     joinSub: "Type the class code from your teacher and your name.",
   });
   Object.assign(S.ar, {
     codeOpensCourse: "رمز صفك يفتح دورة مرحلتك الدراسية.",
-    notInClass: "غير مشمول في صفك", notYourCourse: "الصفوف {g} دورة منفصلة وغير مشمولة في صفك. دورتك هي الصفوف {mine}. اسأل معلمك عن الانضمام إلى الصفوف {g}.",
+    notInClass: "غير مشمول في صفك", notYourCourse: "«{g}» دورة منفصلة وغير مشمولة في صفك. دورتك هي «{mine}». اسأل معلمك عن الانضمام إلى «{g}».",
     joinSub: "اكتب رمز الصف من معلمك واسمك.",
   });
   // building, turn pads, functions, Game Designer

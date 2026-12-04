@@ -129,8 +129,9 @@
     $("mapDone").textContent = T("courseDone", { a: doneCount, b: items.length });
     $("mapBar").style.width = Math.round((doneCount / items.length) * 100) + "%";
     $("mapSub").textContent = `${me.bankTitle}${me.teacher ? " · " + me.teacher : ""}`;
-    $("courseNav").innerHTML = window.COURSES.map((c) => c === course ? `<span class="btn small">${esc(T("gradesTag", { g: c.grades }))}</span>`
-      : `<button class="btn ghost small locked-course" data-other="${c.n}" title="${esc(T("notInClass"))}">🔒 ${esc(T("gradesTag", { g: c.grades }))}</button>`).join("");
+    const cLabel = (c) => c.mini ? L(c.name) : T("gradesTag", { g: c.grades });
+    $("courseNav").innerHTML = window.COURSES.map((c) => c === course ? `<span class="btn small">${esc(cLabel(c))}</span>`
+      : `<button class="btn ghost small locked-course" data-other="${c.n}" title="${esc(T("notInClass"))}">🔒 ${esc(cLabel(c))}</button>`).join("");
     $("courseNav").querySelectorAll("[data-other]").forEach((b) => b.addEventListener("click", () => { wrongCourse = window.COURSES.find((c) => String(c.n) === b.dataset.other); showMap(); }));
     const locked = new Set(me.locked || []);
     let open = true;
@@ -143,7 +144,7 @@
       const icon = it.kind === "project" ? "🛠️" : it.kind === "final" ? "🏁" : i + 1;
       return `<button class="level ${it.kind}" data-i="${i}" ${enabled ? "" : "disabled"} ${held ? `title="${esc(T("lockedByTeacher"))}"` : ""}><div class="num">${icon}</div><b>${esc(LV("title", l))}</b><div class="stars">${enabled ? starsHtml(stars) : lock}</div></button>`;
     };
-    let html = wrongCourse ? `<div class="bubble bad" style="margin-bottom:14px">🔒 ${esc(T("notYourCourse", { g: wrongCourse.grades, mine: course.grades }))}</div>` : "";
+    let html = wrongCourse ? `<div class="bubble bad" style="margin-bottom:14px">🔒 ${esc(T("notYourCourse", { g: cLabel(wrongCourse), mine: cLabel(course) }))}</div>` : "";
     wrongCourse = null;
     html += course.units.map((u, ui) => {
       const unitItems = items.filter((it) => it.unit === ui), d = unitItems.filter((it) => isDone(it.id)).length;

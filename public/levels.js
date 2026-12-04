@@ -645,4 +645,10 @@ window.COURSES = [
       { title: { en: "Creatures and Events", ar: "المخلوقات والأحداث" }, levels: ["e1", "e2", "e3", "e4"], project: "e11", quiz: "q14" },
       { title: { en: "Chase, Spawn and Score", ar: "المطاردة والإظهار والنقاط" }, levels: ["e5", "e6", "e7", "e8"], project: "e12", quiz: "q25" },
     ], final: "e10" },
+  { n: 5, track: "blocks", grades: "1–3", path: "/first-adventure", mini: true, name: { en: "Bolt's First Adventure", ar: "مغامرة بولت الأولى" },
+    units: [
+      { title: { en: "First Steps", ar: "الخطوات الأولى" }, levels: ["b15", "b16", "b17", "b20"], project: "b30", quiz: "q11" },
+      { title: { en: "Turns, Chops and Loops", ar: "استدارات وقطع وتكرار" }, levels: ["b18", "b19", "b21", "b22"], project: "b31", quiz: "q12" },
+      { title: { en: "Builders and Bug Fixers", ar: "البنّاؤون ومصلحو الأخطاء" }, levels: ["b23", "b24", "b25"], project: "b35", quiz: "q13" },
+    ], final: "b40" },
 ];
