@@ -175,5 +175,6 @@ window.TEACH = {
     b23: "debugging", b24: "building", b25: "debugging", b26: "conditions", b27: "conditions", b28: "functions", b29: "functions", b50: "functions",
     e1: "events", e2: "events", e3: "events", e4: "events", e5: "events", e6: "events", e7: "events", e8: "events", e10: "events", e11: "events", e12: "events",
     p19: "debugging", p20: "choices", p21: "debugging",
+    b60: "turning", b61: "building", b62: "repeat", b63: "building", b64: "conditions", b65: "conditions", b66: "conditions", b67: "debugging", b68: "debugging", b69: "conditions",
   },
 };

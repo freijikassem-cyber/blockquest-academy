@@ -7,8 +7,8 @@
     "start": "node server.js",
     "test": "node scripts/smoke-test.mjs",
     "build:cf": "node scripts/build-cf.mjs",
-    "dev:cf": "node scripts/build-cf.mjs && wrangler dev",
-    "deploy:cf": "node scripts/build-cf.mjs && wrangler deploy"
+    "dev:cf": "node scripts/build-cf.mjs && npx -y wrangler@4 dev",
+    "deploy:cf": "node scripts/build-cf.mjs && npx -y wrangler@4 deploy"
   },
   "keywords": [],
   "author": "Kassem Freiji",
