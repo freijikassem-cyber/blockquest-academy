@@ -12,6 +12,10 @@ services:
         value: production
       - key: NODE_VERSION
         value: "24"
+      - key: D1_URL
+        value: https://blockquest-db.freiji-kassem.workers.dev
+      - key: D1_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: DB_PASSWORD

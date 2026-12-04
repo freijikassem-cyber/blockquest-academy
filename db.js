@@ -83,7 +83,37 @@ async function sqlite(dir) {
   return db;
 }
 
-export async function openDb({ url, dir, password }) {
+// Cloudflare D1 (SQLite) reached through the small Worker in d1-worker/ (D1_URL + D1_KEY).
+async function d1(base, key) {
+  base = base.replace(/\/+$/, "");
+  const NOW = "strftime('%Y-%m-%d %H:%M:%S','now')";
+  const sql = (s) => s.replace(/NOW_TS/g, NOW).replace(/GREATEST\(/g, "MAX(");
+  async function post(path, body) {
+    for (let tries = 0; ; tries++) {
+      try {
+        const res = await fetch(base + path, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify(body) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { const err = new Error(d.error || `D1 ${res.status}`); err.d1 = true; err.status = res.status; throw err; }
+        return d;
+      } catch (e) {
+        // retry only network/server hiccups, never SQL errors
+        if ((e.d1 && e.status < 500) || tries >= 2) throw e;
+        await new Promise((r) => setTimeout(r, 300 * (tries + 1)));
+      }
+    }
+  }
+  const all = async (s, ...p) => (await post("/query", { sql: sql(s), params: p.map((v) => (v === undefined ? null : typeof v === "boolean" ? Number(v) : v)) })).rows;
+  const db = { kind: "d1", all, run: async (s, ...p) => ({ rows: await all(s, ...p) }), get: async (s, ...p) => (await all(s, ...p))[0] };
+  for (const st of SCHEMA("INTEGER PRIMARY KEY").replace(/NOW_TS/g, `(${NOW})`).split(";").map((x) => x.trim()).filter(Boolean)) await all(st);
+  for (const [t, c, type] of ADDED) if (!(await all(`PRAGMA table_info(${t})`)).some((x) => x.name === c)) await all(`ALTER TABLE ${t} ADD COLUMN ${c} ${type}`);
+  return db;
+}
+
+export async function openDb({ url, dir, password, d1Url, d1Key }) {
+  if (d1Url) {
+    if (!d1Key) throw new Error("D1_URL is set but D1_KEY is missing.");
+    return d1(d1Url, d1Key);
+  }
   // Supabase shows the connection string with a [YOUR-PASSWORD] placeholder. If DB_PASSWORD is set, it is put
   // in there already encoded, so a password with symbols can be pasted as-is.
   if (url && password) url = url.replace(/\[YOUR-PASSWORD\]/g, encodeURIComponent(password));
