@@ -132,7 +132,8 @@ async function academyUser(token) {
     const u = await r.json();
     if (!u?.email || !u.email_confirmed_at) return null;
     const m = u.user_metadata || {};
-    return { email: String(u.email).toLowerCase(), name: String(m.full_name || m.name || u.email.split("@")[0]).trim().slice(0, 80) };
+    // fa_role is set only by the academy admin (Admin → Test emails); users cannot change app_metadata
+    return { email: String(u.email).toLowerCase(), name: String(m.full_name || m.name || u.email.split("@")[0]).trim().slice(0, 80), role: (u.app_metadata || {}).fa_role || "" };
   } catch { return null; }
 }
 const bearer = (req) => (String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/) || [])[1];
@@ -143,10 +144,12 @@ app.post("/api/academy-login", async (req, res) => {
   let t = await get("SELECT * FROM teachers WHERE email=?", u.email);
   if (!t) {
     const salt = crypto.randomBytes(16).toString("hex");
-    const status = isOwner(u.email) || DEV ? "approved" : "pending";
+    const status = isOwner(u.email) || DEV || u.role === "teacher" ? "approved" : "pending";
     // no BlockQuest password: this account signs in through Freiji Academy only (a random one is stored)
     t = await get("INSERT INTO teachers(name,email,pass_hash,salt,status) VALUES(?,?,?,?,?) RETURNING *", u.name, u.email, hashPw(newToken(), salt), salt, status);
   }
+  // a test teacher made by the academy admin is approved automatically (not if the owner blocked them)
+  if (u.role === "teacher" && t.status === "pending") { await run("UPDATE teachers SET status='approved' WHERE id=?", t.id); t.status = "approved"; }
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
   setSession(res, token);
