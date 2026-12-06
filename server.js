@@ -137,10 +137,25 @@ async function academyUser(token) {
   } catch { return null; }
 }
 const bearer = (req) => (String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/) || [])[1];
+// email + password of a Freiji Academy account: ask Supabase for a token (the password is passed on, never stored)
+async function academyPassword(email, password) {
+  if (!email || !password || password.length > 200) return null;
+  try {
+    const r = await fetch(ACADEMY_URL + "/auth/v1/token?grant_type=password", {
+      method: "POST", headers: { apikey: ACADEMY_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.access_token ? await academyUser(d.access_token) : null;
+  } catch { return null; }
+}
 app.post("/api/academy-login", async (req, res) => {
   if (limited("acad:" + req.ip, 20, 60000)) return res.status(429).json({ error: "Too many attempts. Wait a minute." });
   const u = await academyUser(req.body.token);
   if (!u) return res.status(401).json({ error: "Sign in on freijiacademy.com first." });
+  await academySession(u, res);
+});
+async function academySession(u, res) {
   let t = await get("SELECT * FROM teachers WHERE email=?", u.email);
   if (!t) {
     const salt = crypto.randomBytes(16).toString("hex");
@@ -154,7 +169,7 @@ app.post("/api/academy-login", async (req, res) => {
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
   setSession(res, token);
   res.json({ name: t.name, email: t.email, status: isOwner(t.email) ? "approved" : t.status, owner: isOwner(t.email) });
-});
+}
 // parents: a Freiji Academy account keeps the progress codes of their children
 async function parent(req, res) {
   if (limited("parent:" + req.ip, 60, 60000)) { res.status(429).json({ error: "Too many tries. Wait a minute." }); return null; }
@@ -207,7 +222,12 @@ app.post("/api/login", async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const t = await get("SELECT * FROM teachers WHERE email=?", email);
   const ok = t && crypto.timingSafeEqual(Buffer.from(hashPw(String(req.body.password || ""), t.salt), "hex"), Buffer.from(t.pass_hash, "hex"));
-  if (!ok) return res.status(401).json({ error: "Wrong email or password." });
+  if (!ok) {
+    // not a BlockQuest password: try it as a Freiji Academy account
+    const u = await academyPassword(email, String(req.body.password || ""));
+    if (u) return academySession(u, res);
+    return res.status(401).json({ error: "Wrong email or password." });
+  }
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
   setSession(res, token);
