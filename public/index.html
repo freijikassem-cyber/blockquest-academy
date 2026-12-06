@@ -9,6 +9,8 @@
   // The old course list stays at /start.
   (function () {
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { location.replace("/start"); return; }
+    // coming from a course page on freijiacademy.com ("Open the interactive platform"): show BlockQuest itself
+    if (/^https:\/\/(www\.)?freijiacademy\.com\//.test(document.referrer || "") || /[?&]from=academy/.test(location.search)) { location.replace("/start"); return; }
     var ar = /^ar/i.test(navigator.language || "");
     location.replace("https://freijiacademy.com/courses.html?lang=" + (ar ? "ar" : "en"));
   })();
