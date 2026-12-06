@@ -4,7 +4,12 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const L = (i) => String.fromCharCode(65 + i);
   // the "create class" list of courses comes from levels.js
-  $("bcourse").innerHTML = window.COURSES.map((c) => `<option value="${c.n}">${c.mini ? "Short course" : "Grades " + c.grades} · ${esc(c.name.en)} (${c.track === "python" ? "Python" : "Blocks"})</option>`).join("");
+  function fillCourses(allowed) {
+    const list = window.COURSES.filter((c) => !allowed || allowed.includes(c.n));
+    $("bcourse").innerHTML = list.map((c) => `<option value="${c.n}">${c.mini ? "Short course" : "Grades " + c.grades} · ${esc(c.name.en)} (${c.track === "python" ? "Python" : "Blocks"})</option>`).join("");
+    $("newBank").querySelector("button").disabled = !list.length;
+    $("noCourses").classList.toggle("hidden", !!list.length);
+  }
   async function api(method, path, body) {
     const res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => ({}));
@@ -33,7 +38,10 @@
       start(me);
     } catch (err) { $("aerr").textContent = err.message; }
   });
-  $("logout").addEventListener("click", async () => { await api("POST", "/api/logout"); bank = null; showAuth(); });
+  $("logout").addEventListener("click", async () => {
+    try { localStorage.setItem("bq_no_auto", "1"); } catch {}
+    await api("POST", "/api/logout"); bank = null; showAuth();
+  });
   let meT = null;
   async function start(me) {
     meT = me;
@@ -47,6 +55,7 @@
       return;
     }
     $("pending").classList.add("hidden"); $("dash").classList.remove("hidden");
+    fillCourses(me.courses);
     await loadBanks();
     if (banks.length && !bank) openBank(banks[0].id);
   }
@@ -75,7 +84,12 @@
     box.innerHTML = `<div class="card" style="max-width:560px;width:100%"><div class="row"><h2 style="margin:0">Unlock the full course</h2><span class="spacer"></span><button class="btn ghost small" data-x>Close</button></div>
       <p class="muted">Unit 1 of every course is free. After a parent pays, type the student's progress code (shown on the student's course page and the parent progress page) and press Unlock.</p>
       <form class="row" id="ukForm"><input id="ukCode" placeholder="Progress code, e.g. ABCD234XYZ" maxlength="10" style="text-transform:uppercase;flex:1" dir="ltr" value="${esc(code)}"><button class="btn small">Find</button></form>
-      <div id="ukOut" style="margin-top:14px"></div></div>`;
+      <div id="ukOut" style="margin-top:14px"></div>
+      <hr style="border:0;border-top:2px solid var(--line);margin:18px 0">
+      <h3>Reset a parent account</h3>
+      <p class="muted">A parent account follows one child on one device. To let a parent change the child or use a new device, type their email and reset.</p>
+      <form class="row" id="prForm"><input id="prEmail" type="email" placeholder="parent@email.com" style="flex:1" dir="ltr"><button class="btn small ghost">Reset</button></form>
+      <div id="prOut" style="margin-top:8px"></div></div>`;
     document.body.appendChild(box);
     box.querySelector("[data-x]").addEventListener("click", () => box.remove());
     const out = box.querySelector("#ukOut");
@@ -93,6 +107,12 @@
       try { showInfo(await api("GET", "/api/admin/student?key=" + encodeURIComponent(key))); } catch (e) { out.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
     };
     box.querySelector("#ukForm").addEventListener("submit", (e) => { e.preventDefault(); find(); });
+    box.querySelector("#prForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pr = box.querySelector("#prOut");
+      try { const r = await api("POST", "/api/admin/parent-reset", { email: box.querySelector("#prEmail").value }); pr.innerHTML = `<p class="ok">Reset: ${r.children} child and ${r.devices} device removed. The parent can now add a child on a new device.</p>`; }
+      catch (err) { pr.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+    });
     if (code) find();
   }
 
@@ -392,8 +412,8 @@
     $("aerr").textContent = "";
     if (!academy) academy = await Academy.token();
     if (!academy) { Academy.signIn(location.origin + "/teacher?academy=1"); return; }
-    try { start(await api("POST", "/api/academy-login", { token: academy.token })); }
-    catch (err) { academy = null; $("aerr").textContent = err.message; }
+    try { const me = await api("POST", "/api/academy-login", { token: academy.token }); try { localStorage.removeItem("bq_no_auto"); } catch {} start(me); }
+    catch (err) { $("aerr").textContent = err.message; }
   }
   $("academyBtn").addEventListener("click", academyLogin);
   api("GET", "/api/me").then(start).catch(async () => {
@@ -402,7 +422,9 @@
     if (academy) {
       $("academyBtn").textContent = "Continue as " + (academy.name || academy.email);
       $("academyNote").textContent = "Signed in on freijiacademy.com as " + academy.email + ".";
-      if (/[?&]academy=1/.test(location.search)) academyLogin();
+      // signed in on freijiacademy.com: go straight in (unless they pressed Sign out here)
+      let noAuto = false; try { noAuto = localStorage.getItem("bq_no_auto") === "1"; } catch {}
+      if (!noAuto || /[?&]academy=1/.test(location.search)) academyLogin();
     }
   });
 })();

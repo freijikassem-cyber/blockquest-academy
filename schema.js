@@ -37,7 +37,9 @@ CREATE TABLE IF NOT EXISTS attempts(
 CREATE TABLE IF NOT EXISTS parent_kids(
   email TEXT NOT NULL, pkey TEXT NOT NULL, created TEXT DEFAULT NOW_TS,
   PRIMARY KEY(email, pkey));
+CREATE TABLE IF NOT EXISTS parent_devices(
+  email TEXT PRIMARY KEY, device TEXT NOT NULL, created TEXT DEFAULT NOW_TS);
 `;
 
 // columns added after the first release: [table, column, type]
-export const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"], ["banks", "course", "INTEGER"], ["teachers", "status", "TEXT DEFAULT 'approved'"], ["students", "full", "INTEGER DEFAULT 0"]];
+export const ADDED = [["students", "pkey", "TEXT"], ["students", "pic", "TEXT"], ["banks", "locked", "TEXT DEFAULT '[]'"], ["attempts", "code", "TEXT"], ["banks", "course", "INTEGER"], ["teachers", "status", "TEXT DEFAULT 'approved'"], ["students", "full", "INTEGER DEFAULT 0"], ["teachers", "courses", "TEXT"]];

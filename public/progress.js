@@ -7,15 +7,23 @@
   const stars = (n) => "★".repeat(n) + "<i>" + "★".repeat(3 - n) + "</i>";
   let data = null, key = "";
   // ---------- parents: children saved on their Freiji Academy account ----------
-  let acad = null, kids = null;
+  let acad = null, kids = null, kidErr = "";
+  // a random id for this browser: a parent account works on one device
+  function deviceId() {
+    try {
+      let d = localStorage.getItem("bq_device");
+      if (!d) { d = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); localStorage.setItem("bq_device", d); }
+      return d;
+    } catch { return ""; }
+  }
   async function kidsApi(method, path, body) {
     const a = await Academy.token();
     if (!a) { acad = null; renderKids(); throw new Error("signed out"); }
     acad = a;
-    const res = await fetch(path, { method, headers: { Authorization: "Bearer " + a.token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(path, { method, headers: { Authorization: "Bearer " + a.token, "X-Device": deviceId(), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(d.error || "error");
-    kids = d.kids; return d;
+    if (!res.ok) { kidErr = d.error || "error"; throw new Error(kidErr); }
+    kidErr = ""; kids = d.kids; return d;
   }
   function renderKids() {
     const box = $("kids");
@@ -26,14 +34,14 @@
       return;
     }
     const list = kids || [];
+    const errHtml = kidErr ? `<p class="error" style="margin:8px 0 0">${esc(kidErr)}</p>` : "";
     box.innerHTML = `<div class="row"><h3 style="margin:0">👨‍👩‍👧 ${esc(T("kTitle"))}</h3><span class="spacer"></span><span class="muted" style="font-size:.85rem">${esc(T("kAs", { e: acad.email }))}</span></div>
-      ${list.length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">${list.map((k) => `<span class="chip"><a href="#${esc(k.key)}" style="font-weight:800">${esc(k.name)}</a> <span class="muted">· ${esc(k.bankTitle)}</span>${k.full ? " ✅" : ""} <button class="btn ghost small" data-rm="${esc(k.key)}" title="${esc(T("kRemove"))}">✕</button></span>`).join("")}
-        <button class="btn ghost small" id="kAdd">${esc(T("kAdd"))}</button></div>` : `<p class="muted" style="margin:8px 0 0">${esc(T("kNone"))}</p>`}
-      ${data && key && !list.some((k) => k.key === key) ? `<button class="btn small" id="kSave" style="margin-top:10px">${esc(T("kSave"))}</button>` : ""}<span class="ok" id="kOk"></span>`;
+      ${list.length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">${list.map((k) => `<span class="chip"><a href="#${esc(k.key)}" style="font-weight:800">${esc(k.name)}</a> <span class="muted">· ${esc(k.bankTitle)}</span>${k.full ? " ✅" : ""}</span>`).join("")}</div>` : kids ? `<p class="muted" style="margin:8px 0 0">${esc(T("kNone"))}</p>` : ""}
+      ${kids && !list.length && data && key ? `<button class="btn small" id="kSave" style="margin-top:10px">${esc(T("kSave"))}</button>` : ""}<span class="ok" id="kOk"></span>${errHtml}`;
     box.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", async () => { try { await kidsApi("DELETE", "/api/parent/kids/" + b.dataset.rm); } catch {} renderKids(); }));
     if ($("kAdd")) $("kAdd").addEventListener("click", () => { history.replaceState(null, "", location.pathname); load(""); $("key").value = ""; $("key").focus(); });
     if ($("kSave")) $("kSave").addEventListener("click", async () => {
-      try { await kidsApi("POST", "/api/parent/kids", { key }); renderKids(); $("kOk").textContent = T("kSaved"); } catch {}
+      try { await kidsApi("POST", "/api/parent/kids", { key }); renderKids(); $("kOk").textContent = T("kSaved"); } catch { renderKids(); }
     });
   }
   async function startKids() {

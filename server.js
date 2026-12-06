@@ -81,9 +81,13 @@ function setSession(res, token) {
 }
 async function auth(req, res, next) {
   const t = cookie(req, "bq_session");
-  const row = t && await get("SELECT t.id, t.name, t.email, t.status FROM sessions s JOIN teachers t ON t.id=s.teacher_id WHERE s.token=?", t);
+  const row = t && await get("SELECT t.id, t.name, t.email, t.status, t.courses FROM sessions s JOIN teachers t ON t.id=s.teacher_id WHERE s.token=?", t);
   if (!row) return res.status(401).json({ error: "Please sign in." });
   row.owner = isOwner(row.email);
+  // courses this teacher may create classes for: all for the owner and for old BlockQuest-only accounts,
+  // otherwise the ones their Freiji Academy account can open (saved at sign-in)
+  let list = null; try { list = row.courses ? JSON.parse(row.courses) : null; } catch {}
+  row.courses = row.owner || !Array.isArray(list) ? COURSES.map((c) => c.n) : list;
   if (row.owner && row.status !== "approved") { row.status = "approved"; await run("UPDATE teachers SET status='approved' WHERE id=?", row.id); }
   req.teacher = row;
   next();
@@ -133,7 +137,7 @@ async function academyUser(token) {
     if (!u?.email || !u.email_confirmed_at) return null;
     const m = u.user_metadata || {};
     // fa_role is set only by the academy admin (Admin → Test emails); users cannot change app_metadata
-    return { email: String(u.email).toLowerCase(), name: String(m.full_name || m.name || u.email.split("@")[0]).trim().slice(0, 80), role: (u.app_metadata || {}).fa_role || "" };
+    return { email: String(u.email).toLowerCase(), name: String(m.full_name || m.name || u.email.split("@")[0]).trim().slice(0, 80), role: (u.app_metadata || {}).fa_role || (u.user_metadata || {}).role || "", trusted: !!(u.app_metadata || {}).fa_role, token };
   } catch { return null; }
 }
 const bearer = (req) => (String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/) || [])[1];
@@ -155,7 +159,21 @@ app.post("/api/academy-login", async (req, res) => {
   if (!u) return res.status(401).json({ error: "Sign in on freijiacademy.com first." });
   await academySession(u, res);
 });
+// the BlockQuest courses this academy account may teach: those whose Freiji Academy course it can open
+async function academyCourses(token) {
+  const ids = [...new Set(COURSES.map((c) => c.academy).filter(Boolean))];
+  const ok = new Set();
+  await Promise.all(ids.map(async (cid) => {
+    try {
+      const r = await fetch(ACADEMY_URL + "/rest/v1/rpc/can_access", { method: "POST", headers: { apikey: ACADEMY_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ cid }) });
+      if (r.ok && (await r.json()) === true) ok.add(cid);
+    } catch { /* not allowed */ }
+  }));
+  return COURSES.filter((c) => ok.has(c.academy)).map((c) => c.n);
+}
+const ROLE_NAME = { student: "a student", parent: "a parent" };
 async function academySession(u, res) {
+  if (ROLE_NAME[u.role] && !isOwner(u.email)) return res.status(403).json({ error: `This is ${ROLE_NAME[u.role]} account. The teacher dashboard is only for teacher accounts.`, role: u.role });
   let t = await get("SELECT * FROM teachers WHERE email=?", u.email);
   if (!t) {
     const salt = crypto.randomBytes(16).toString("hex");
@@ -165,6 +183,7 @@ async function academySession(u, res) {
   }
   // a test teacher made by the academy admin is approved automatically (not if the owner blocked them)
   if (u.role === "teacher" && t.status === "pending") { await run("UPDATE teachers SET status='approved' WHERE id=?", t.id); t.status = "approved"; }
+  await run("UPDATE teachers SET courses=? WHERE id=?", JSON.stringify(await academyCourses(u.token)), t.id);
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
   setSession(res, token);
@@ -174,7 +193,13 @@ async function academySession(u, res) {
 async function parent(req, res) {
   if (limited("parent:" + req.ip, 60, 60000)) { res.status(429).json({ error: "Too many tries. Wait a minute." }); return null; }
   const u = await academyUser(bearer(req));
-  if (!u) res.status(401).json({ error: "Sign in on freijiacademy.com first." });
+  if (!u) { res.status(401).json({ error: "Sign in on freijiacademy.com first." }); return null; }
+  // one device per parent account: the first device that opens it keeps it (the owner can reset it)
+  const device = String(req.headers["x-device"] || "");
+  if (!/^[a-z0-9]{16,64}$/.test(device)) { res.status(400).json({ error: "This browser can't be identified. Allow site storage and try again." }); return null; }
+  const d = await get("SELECT device FROM parent_devices WHERE email=?", u.email);
+  if (!d) await run("INSERT INTO parent_devices(email,device) VALUES(?,?) ON CONFLICT DO NOTHING", u.email, device);
+  else if (d.device !== device && !isOwner(u.email)) { res.status(403).json({ error: "This parent account is already used on another device. Contact Freiji Academy to move it to this device.", otherDevice: true }); return null; }
   return u;
 }
 async function kidsOf(email) {
@@ -191,14 +216,26 @@ app.post("/api/parent/kids", async (req, res) => {
   const key = String(req.body.key || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{10}$/.test(key) || !await get("SELECT 1 FROM students WHERE pkey=?", key)) return res.status(404).json({ error: "That progress code doesn't work." });
   const n = await get("SELECT COUNT(*) AS n FROM parent_kids WHERE email=?", u.email);
-  if (n.n >= 20) return res.status(400).json({ error: "You can keep up to 20 children." });
+  if (n.n >= 1 && !isOwner(u.email)) return res.status(400).json({ error: "A parent account follows one child. Contact Freiji Academy to change it." });
   await run("INSERT INTO parent_kids(email,pkey) VALUES(?,?) ON CONFLICT DO NOTHING", u.email, key);
   res.json({ email: u.email, kids: await kidsOf(u.email) });
 });
 app.delete("/api/parent/kids/:key", async (req, res) => {
   const u = await parent(req, res); if (!u) return;
+  if (!isOwner(u.email)) return res.status(403).json({ error: "Contact Freiji Academy to change the child on this account." });
   await run("DELETE FROM parent_kids WHERE email=? AND pkey=?", u.email, String(req.params.key).toUpperCase());
   res.json({ email: u.email, kids: await kidsOf(u.email) });
+});
+
+// owner: free a parent account (its device and child) so it can be used again
+app.post("/api/admin/parent-reset", auth, ownerOnly, async (req, res) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: "Type the parent's email." });
+  const kids = await get("SELECT COUNT(*) AS n FROM parent_kids WHERE email=?", email);
+  const dev = await get("SELECT COUNT(*) AS n FROM parent_devices WHERE email=?", email);
+  await run("DELETE FROM parent_kids WHERE email=?", email);
+  await run("DELETE FROM parent_devices WHERE email=?", email);
+  res.json({ ok: true, children: kids.n, devices: dev.n });
 });
 
 // ---------- teacher accounts ----------
@@ -280,6 +317,7 @@ app.post("/api/banks", approved, async (req, res) => {
   if (!title) return res.status(400).json({ error: "Give the bank a title." });
   const c = courseOf(req.body.course);
   if (!c) return res.status(400).json({ error: "Choose the grade level (course) for this class." });
+  if (!req.teacher.courses.includes(c.n)) return res.status(403).json({ error: "Your account doesn't have this course. Contact Freiji Academy to get it." });
   const r = await get("INSERT INTO banks(teacher_id,title,grade,code,course) VALUES(?,?,?,?,?) RETURNING id", req.teacher.id, title, "Grades " + c.grades, await newCode(), c.n);
   res.json(await get("SELECT * FROM banks WHERE id=?", r.id));
 });

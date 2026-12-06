@@ -689,14 +689,14 @@ window.LEVELS = {
 // Course pages: each grade band is its own page, split into units.
 // A unit = levels, then a unit project, then a unit quiz (see quizzes.js). The course ends with a final project.
 window.COURSES = [
-  { n: 1, track: "blocks", grades: "1–3", path: "/grades-1-3", name: { en: "Little Explorers", ar: "المستكشفون الصغار" },
+  { n: 1, track: "blocks", grades: "1–3", path: "/grades-1-3", academy: "minecraft", name: { en: "Little Explorers", ar: "المستكشفون الصغار" },
     units: [
       { title: { en: "First Steps", ar: "الخطوات الأولى" }, levels: ["b15", "b16", "b17", "b20"], project: "b30", quiz: "q11" },
       { title: { en: "Turns, Chops and Loops", ar: "استدارات وقطع وتكرار" }, levels: ["b18", "b19", "b21", "b22"], project: "b31", quiz: "q12" },
       { title: { en: "Builders and Bug Fixers", ar: "البنّاؤون ومصلحو الأخطاء" }, levels: ["b23", "b24", "b25"], project: "b35", quiz: "q13" },
       { title: { en: "Game Maker", ar: "صانع الألعاب" }, levels: ["e1", "e2", "e4"], project: "e11", quiz: "q14" },
     ], final: "b40" },
-  { n: 2, track: "blocks", grades: "4–6", path: "/grades-4-6", name: { en: "Explorers", ar: "المستكشفون" },
+  { n: 2, track: "blocks", grades: "4–6", path: "/grades-4-6", academy: "minecraft", name: { en: "Explorers", ar: "المستكشفون" },
     units: [
       { title: { en: "Paths and Actions", ar: "الطرق والأفعال" }, levels: ["b1", "b2", "b9", "b3", "b10"], project: "b32", quiz: "q21" },
       { title: { en: "Loops and Bridges", ar: "التكرار والجسور" }, levels: ["b4", "b5", "b11", "b6", "b12"], project: "b33", quiz: "q22" },
@@ -704,7 +704,7 @@ window.COURSES = [
       { title: { en: "Choices, Pads and Functions", ar: "الاختيارات والألواح والدوال" }, levels: ["b26", "b27", "b28", "b29", "b50"], project: "b36", quiz: "q24" },
       { title: { en: "Game Designer", ar: "مصمم الألعاب" }, levels: ["e3", "e5", "e6", "e7", "e8"], project: "e10", quiz: "q25" },
     ], final: "b41" },
-  { n: 3, track: "python", grades: "7–9", path: "/grades-7-9", name: { en: "Python Coders", ar: "مبرمجو بايثون" },
+  { n: 3, track: "python", grades: "7–9", path: "/grades-7-9", academy: "minecraft", name: { en: "Python Coders", ar: "مبرمجو بايثون" },
     units: [
       { title: { en: "Python Basics", ar: "أساسيات بايثون" }, levels: ["p1", "p8", "p2", "p9", "p10"], project: "p30", quiz: "q31" },
       { title: { en: "Loops", ar: "الحلقات" }, levels: ["p3", "p11", "p12", "p13", "p5"], project: "p31", quiz: "q32" },
@@ -713,18 +713,18 @@ window.COURSES = [
       { title: { en: "Debugging and Smart Paths", ar: "تصحيح الأخطاء والطرق الذكية" }, levels: ["p19", "p20", "p21"], project: "p34", quiz: "q35" },
     ], final: "p40" },
   // ---------------- short stand-alone courses (one topic each, open to all ages)
-  { n: 4, track: "blocks", grades: "2–12", path: "/game-designer", mini: true, name: { en: "Game Designer", ar: "مصمم الألعاب" },
+  { n: 4, track: "blocks", grades: "2–12", path: "/game-designer", academy: "game-designer", mini: true, name: { en: "Game Designer", ar: "مصمم الألعاب" },
     units: [
       { title: { en: "Creatures and Events", ar: "المخلوقات والأحداث" }, levels: ["e1", "e2", "e3", "e4"], project: "e11", quiz: "q14" },
       { title: { en: "Chase, Spawn and Score", ar: "المطاردة والإظهار والنقاط" }, levels: ["e5", "e6", "e7", "e8"], project: "e12", quiz: "q25" },
     ], final: "e10" },
-  { n: 5, track: "blocks", grades: "1–3", path: "/first-adventure", mini: true, name: { en: "Bolt's First Adventure", ar: "مغامرة بولت الأولى" },
+  { n: 5, track: "blocks", grades: "1–3", path: "/first-adventure", academy: "first-adventure", mini: true, name: { en: "Bolt's First Adventure", ar: "مغامرة بولت الأولى" },
     units: [
       { title: { en: "First Steps", ar: "الخطوات الأولى" }, levels: ["b15", "b16", "b17", "b20"], project: "b30", quiz: "q11" },
       { title: { en: "Turns, Chops and Loops", ar: "استدارات وقطع وتكرار" }, levels: ["b18", "b19", "b21", "b22"], project: "b31", quiz: "q12" },
       { title: { en: "Builders and Bug Fixers", ar: "البنّاؤون ومصلحو الأخطاء" }, levels: ["b23", "b24", "b25"], project: "b35", quiz: "q13" },
     ], final: "b40" },
-  { n: 6, track: "blocks", grades: "4–9", path: "/island-hopper", mini: true, name: { en: "Island Hopper", ar: "القفز بين الجزر" },
+  { n: 6, track: "blocks", grades: "4–9", path: "/island-hopper", academy: "island-hopper", mini: true, name: { en: "Island Hopper", ar: "القفز بين الجزر" },
     units: [
       { title: { en: "Island Basics", ar: "أساسيات الجزر" }, levels: ["b60", "b61", "b62"], project: "b63", quiz: "q61" },
       { title: { en: "Reading the Ground", ar: "قراءة الأرض" }, levels: ["b64", "b26", "b65"], project: "b66", quiz: "q62" },
