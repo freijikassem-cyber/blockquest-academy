@@ -3,54 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlockQuest Academy</title>
-<link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<div class="topbar"><a class="brand" href="/">Block<span>Quest</span></a><span class="spacer"></span><a class="btn ghost small" href="/teacher">Teacher sign in</a></div>
-<div class="wrap">
-  <div class="hero">
-    <h1>BlockQuest Academy</h1>
-    <p>Code a little robot through a blocky world — earn stars and gems for every level you solve.</p>
-    <canvas id="demo" width="480" height="480" style="width:min(320px,80vw);aspect-ratio:1;border:4px solid #000;border-radius:12px;image-rendering:pixelated"></canvas>
-  </div>
-  <h2 style="text-align:center;margin:8px 0 14px">Courses</h2>
-  <div class="choices three" style="margin-bottom:26px">
-    <a class="card choice" href="/grades-1-3" style="text-decoration:none;color:inherit"><div class="tag">GRADES 1–3 · BLOCKS</div><h2 style="margin-top:8px">Little Explorers</h2><p class="muted">First steps, turns, loops, building, bug fixing and your first game. 4 units, each with a project and a quiz, then a final project.</p><span class="btn">Open course</span></a>
-    <a class="card choice" href="/grades-4-6" style="text-decoration:none;color:inherit"><div class="tag">GRADES 4–6 · BLOCKS</div><h2 style="margin-top:8px">Explorers</h2><p class="muted">Paths, loops, if/else, functions and game design with events. 5 units, each with a project and a quiz, then a final project.</p><span class="btn">Open course</span></a>
-    <a class="card choice" href="/grades-7-9" style="text-decoration:none;color:inherit"><div class="tag">GRADES 7–9 · PYTHON</div><h2 style="margin-top:8px">Python Coders</h2><p class="muted">Real Python: loops, decisions, functions, lists and debugging. 5 units, each with a project and a quiz, then a final project.</p><span class="btn">Open course</span></a>
-  </div>
-  <h2 style="text-align:center;margin:8px 0 14px">Short courses</h2>
-  <div class="choices three" style="margin-bottom:26px">
-    <a class="card choice" href="/game-designer" style="text-decoration:none;color:inherit"><div class="tag">GRADES 2–12 · BLOCKS</div><h2 style="margin-top:8px">Game Designer</h2><p class="muted">Make your own game with events: creatures that walk, chase and spawn, a score, and Bolt played with the arrow keys. 2 units, projects, quizzes and a final game.</p><span class="btn">Open course</span></a>
-    <a class="card choice" href="/first-adventure" style="text-decoration:none;color:inherit"><div class="tag">GRADES 1–3 · BLOCKS</div><h2 style="margin-top:8px">Bolt's First Adventure</h2><p class="muted">Bolt's first world: walk, turn, collect gems, chop trees, repeat and build, then fix broken code. 3 units, projects, quizzes and a final project.</p><span class="btn">Open course</span></a>
-    <a class="card choice" href="/island-hopper" style="text-decoration:none;color:inherit"><div class="tag">GRADES 4–9 · BLOCKS</div><h2 style="margin-top:8px">Island Hopper</h2><p class="muted">Hop across a chain of islands: bridge the water, read the ground with if / else, follow turn pads and fix buggy code. 3 units, projects, quizzes and a final project.</p><span class="btn">Open course</span></a>
-  </div>
-  <p style="text-align:center" class="muted">Finish a course's final project to receive a certificate of completion signed by Kassem Freiji.</p>
-  <div class="choices">
-    <a class="card choice" href="/play" style="text-decoration:none;color:inherit"><div class="tag">STUDENTS</div><h2 style="margin-top:8px">Play</h2><p class="muted">Enter your class code and start a mission. Blocks for beginners, real Python up to Grade 9. Explanations in English or Arabic.</p><span class="btn">I have a class code</span></a>
-    <a class="card choice" href="/teacher" style="text-decoration:none;color:inherit"><div class="tag">TEACHERS</div><h2 style="margin-top:8px">Teach</h2><p class="muted">Create a class, share its code, open levels when you're ready, and follow every student's progress and code.</p><span class="btn teal">Open my dashboard</span></a>
-    <a class="card choice" href="/progress" style="text-decoration:none;color:inherit"><div class="tag">PARENTS</div><h2 style="margin-top:8px">Follow</h2><p class="muted">Type your child's progress code to see the levels, projects and quizzes they finished.</p><span class="btn pink">See progress</span></a>
-  </div>
-</div>
-<script src="/levels.js"></script>
-<script src="/engine.js"></script>
+<title>BlockQuest Academy · Freiji Academy</title>
 <script>
-  // looping demo of the first loop level
-  const r = new BQ.Renderer(document.getElementById("demo"));
-  const level = LEVELS.blocks.find((l) => l.id === "b5");
-  (async function loop() {
-    for (;;) {
-      r.load(level);
-      const w = new BQ.World(level);
-      for (let i = 0; i < 4; i++) { w.act("forward"); w.act("left"); w.act("forward"); w.act("right"); }
-      await new Promise((s) => setTimeout(s, 700));
-      await r.play(w.events);
-      await r.celebrate();
-      await new Promise((s) => setTimeout(s, 900));
-    }
+  // BlockQuest courses live on freijiacademy.com now; each course page there has the Student / Teacher / Parent doors.
+  // The old course list stays at /start.
+  (function () {
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { location.replace("/start"); return; }
+    var ar = /^ar/i.test(navigator.language || "");
+    location.replace("https://freijiacademy.com/courses.html?lang=" + (ar ? "ar" : "en"));
   })();
 </script>
-<footer class="credit">Created by <b>Kassem Freiji</b></footer>
-</body>
+<noscript><meta http-equiv="refresh" content="0; url=https://freijiacademy.com/courses.html"></noscript>
+</head>
+<body><p><a href="https://freijiacademy.com/courses.html">Freiji Academy courses</a> · <a href="/start">BlockQuest</a></p></body>
 </html>

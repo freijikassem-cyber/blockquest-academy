@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS attempts(
   student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
   level_id TEXT NOT NULL, runs INTEGER NOT NULL DEFAULT 0, fails INTEGER NOT NULL DEFAULT 0, at TEXT DEFAULT NOW_TS,
   PRIMARY KEY(student_id, level_id));
+CREATE TABLE IF NOT EXISTS parent_kids(
+  email TEXT NOT NULL, pkey TEXT NOT NULL, created TEXT DEFAULT NOW_TS,
+  PRIMARY KEY(email, pkey));
 `;
 
 // columns added after the first release: [table, column, type]

@@ -118,6 +118,71 @@ function limited(key, max, windowMs) {
   return arr.length > max;
 }
 
+// ---------- Freiji Academy sign-in (freijiacademy.com accounts, Supabase) ----------
+// The page gets the visitor's Supabase access token from freijiacademy.com/bq-bridge.html (same site) and
+// sends it here; the server asks Supabase who it belongs to. The token itself is never stored.
+const ACADEMY_URL = process.env.ACADEMY_SB_URL || "https://wrrcttgwbotiakwckxix.supabase.co";
+const ACADEMY_KEY = process.env.ACADEMY_SB_KEY || "sb_publishable_a21efGufDj78k72Z8iLYlQ_hxywtNUa"; // public key
+async function academyUser(token) {
+  token = String(token || "");
+  if (!token || token.length > 4096) return null;
+  try {
+    const r = await fetch(ACADEMY_URL + "/auth/v1/user", { headers: { apikey: ACADEMY_KEY, Authorization: "Bearer " + token } });
+    if (!r.ok) return null;
+    const u = await r.json();
+    if (!u?.email || !u.email_confirmed_at) return null;
+    const m = u.user_metadata || {};
+    return { email: String(u.email).toLowerCase(), name: String(m.full_name || m.name || u.email.split("@")[0]).trim().slice(0, 80) };
+  } catch { return null; }
+}
+const bearer = (req) => (String(req.headers.authorization || "").match(/^Bearer\s+(\S+)$/) || [])[1];
+app.post("/api/academy-login", async (req, res) => {
+  if (limited("acad:" + req.ip, 20, 60000)) return res.status(429).json({ error: "Too many attempts. Wait a minute." });
+  const u = await academyUser(req.body.token);
+  if (!u) return res.status(401).json({ error: "Sign in on freijiacademy.com first." });
+  let t = await get("SELECT * FROM teachers WHERE email=?", u.email);
+  if (!t) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const status = isOwner(u.email) || DEV ? "approved" : "pending";
+    // no BlockQuest password: this account signs in through Freiji Academy only (a random one is stored)
+    t = await get("INSERT INTO teachers(name,email,pass_hash,salt,status) VALUES(?,?,?,?,?) RETURNING *", u.name, u.email, hashPw(newToken(), salt), salt, status);
+  }
+  const token = newToken();
+  await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
+  setSession(res, token);
+  res.json({ name: t.name, email: t.email, status: isOwner(t.email) ? "approved" : t.status, owner: isOwner(t.email) });
+});
+// parents: a Freiji Academy account keeps the progress codes of their children
+async function parent(req, res) {
+  if (limited("parent:" + req.ip, 60, 60000)) { res.status(429).json({ error: "Too many tries. Wait a minute." }); return null; }
+  const u = await academyUser(bearer(req));
+  if (!u) res.status(401).json({ error: "Sign in on freijiacademy.com first." });
+  return u;
+}
+async function kidsOf(email) {
+  const out = [];
+  for (const k of await all("SELECT pkey FROM parent_kids WHERE email=? ORDER BY created", email)) {
+    const s = await get("SELECT s.name, s.full, b.title FROM students s JOIN banks b ON b.id=s.bank_id WHERE s.pkey=? ORDER BY s.full DESC", k.pkey);
+    if (s) out.push({ key: k.pkey, name: s.name, bankTitle: s.title, full: !!s.full });
+  }
+  return out;
+}
+app.get("/api/parent/kids", async (req, res) => { const u = await parent(req, res); if (u) res.json({ email: u.email, kids: await kidsOf(u.email) }); });
+app.post("/api/parent/kids", async (req, res) => {
+  const u = await parent(req, res); if (!u) return;
+  const key = String(req.body.key || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{10}$/.test(key) || !await get("SELECT 1 FROM students WHERE pkey=?", key)) return res.status(404).json({ error: "That progress code doesn't work." });
+  const n = await get("SELECT COUNT(*) AS n FROM parent_kids WHERE email=?", u.email);
+  if (n.n >= 20) return res.status(400).json({ error: "You can keep up to 20 children." });
+  await run("INSERT INTO parent_kids(email,pkey) VALUES(?,?) ON CONFLICT DO NOTHING", u.email, key);
+  res.json({ email: u.email, kids: await kidsOf(u.email) });
+});
+app.delete("/api/parent/kids/:key", async (req, res) => {
+  const u = await parent(req, res); if (!u) return;
+  await run("DELETE FROM parent_kids WHERE email=? AND pkey=?", u.email, String(req.params.key).toUpperCase());
+  res.json({ email: u.email, kids: await kidsOf(u.email) });
+});
+
 // ---------- teacher accounts ----------
 app.post("/api/register", async (req, res) => {
   const name = String(req.body.name || "").trim().slice(0, 80);

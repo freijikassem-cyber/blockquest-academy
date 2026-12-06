@@ -386,5 +386,23 @@
   }
 
   // ---------- boot ----------
-  api("GET", "/api/me").then(start).catch(showAuth);
+  // ---------- Freiji Academy sign-in ----------
+  let academy = null;
+  async function academyLogin() {
+    $("aerr").textContent = "";
+    if (!academy) academy = await Academy.token();
+    if (!academy) { Academy.signIn(location.origin + "/teacher?academy=1"); return; }
+    try { start(await api("POST", "/api/academy-login", { token: academy.token })); }
+    catch (err) { academy = null; $("aerr").textContent = err.message; }
+  }
+  $("academyBtn").addEventListener("click", academyLogin);
+  api("GET", "/api/me").then(start).catch(async () => {
+    showAuth();
+    academy = await Academy.token();
+    if (academy) {
+      $("academyBtn").textContent = "Continue as " + (academy.name || academy.email);
+      $("academyNote").textContent = "Signed in on freijiacademy.com as " + academy.email + ".";
+      if (/[?&]academy=1/.test(location.search)) academyLogin();
+    }
+  });
 })();

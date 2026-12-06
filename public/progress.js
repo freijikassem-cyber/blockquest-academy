@@ -6,6 +6,43 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const stars = (n) => "★".repeat(n) + "<i>" + "★".repeat(3 - n) + "</i>";
   let data = null, key = "";
+  // ---------- parents: children saved on their Freiji Academy account ----------
+  let acad = null, kids = null;
+  async function kidsApi(method, path, body) {
+    const a = await Academy.token();
+    if (!a) { acad = null; renderKids(); throw new Error("signed out"); }
+    acad = a;
+    const res = await fetch(path, { method, headers: { Authorization: "Bearer " + a.token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || "error");
+    kids = d.kids; return d;
+  }
+  function renderKids() {
+    const box = $("kids");
+    box.classList.remove("hidden");
+    if (!acad) {
+      box.innerHTML = `<h3 style="margin-top:0">👨‍👩‍👧 ${esc(T("kTitle"))}</h3><p class="muted">${esc(T("kSignIn"))}</p><button class="btn small" id="kSign">${esc(T("kSignBtn"))}</button>`;
+      $("kSign").addEventListener("click", () => Academy.signIn(location.origin + "/progress"));
+      return;
+    }
+    const list = kids || [];
+    box.innerHTML = `<div class="row"><h3 style="margin:0">👨‍👩‍👧 ${esc(T("kTitle"))}</h3><span class="spacer"></span><span class="muted" style="font-size:.85rem">${esc(T("kAs", { e: acad.email }))}</span></div>
+      ${list.length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">${list.map((k) => `<span class="chip"><a href="#${esc(k.key)}" style="font-weight:800">${esc(k.name)}</a> <span class="muted">· ${esc(k.bankTitle)}</span>${k.full ? " ✅" : ""} <button class="btn ghost small" data-rm="${esc(k.key)}" title="${esc(T("kRemove"))}">✕</button></span>`).join("")}
+        <button class="btn ghost small" id="kAdd">${esc(T("kAdd"))}</button></div>` : `<p class="muted" style="margin:8px 0 0">${esc(T("kNone"))}</p>`}
+      ${data && key && !list.some((k) => k.key === key) ? `<button class="btn small" id="kSave" style="margin-top:10px">${esc(T("kSave"))}</button>` : ""}<span class="ok" id="kOk"></span>`;
+    box.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", async () => { try { await kidsApi("DELETE", "/api/parent/kids/" + b.dataset.rm); } catch {} renderKids(); }));
+    if ($("kAdd")) $("kAdd").addEventListener("click", () => { history.replaceState(null, "", location.pathname); load(""); $("key").value = ""; $("key").focus(); });
+    if ($("kSave")) $("kSave").addEventListener("click", async () => {
+      try { await kidsApi("POST", "/api/parent/kids", { key }); renderKids(); $("kOk").textContent = T("kSaved"); } catch {}
+    });
+  }
+  async function startKids() {
+    if (isStudent()) return; // a student's own device: no parent box
+    acad = await Academy.token();
+    if (acad) { try { await kidsApi("GET", "/api/parent/kids"); } catch {} }
+    renderKids();
+    if (acad && !location.hash.slice(1) && kids && kids.length === 1) load(kids[0].key);
+  }
   const isStudent = () => { try { return !!localStorage.getItem("bq_token"); } catch { return false; } };
 
   function render() {
@@ -78,10 +115,12 @@
     $("ask").classList.add("hidden"); $("report").classList.remove("hidden");
     if (location.hash.slice(1) !== key) history.replaceState(null, "", "#" + key);
     render();
+    if (!$("kids").classList.contains("hidden")) renderKids();
   }
   $("open").addEventListener("click", () => load($("key").value));
   $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") load($("key").value); });
   window.addEventListener("hashchange", () => load(location.hash.slice(1)));
-  I18N.onChange(render);
+  I18N.onChange(() => { render(); if (!$("kids").classList.contains("hidden")) renderKids(); });
+  startKids();
   load(location.hash.slice(1));
 })();
