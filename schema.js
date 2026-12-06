@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS parent_kids(
   PRIMARY KEY(email, pkey));
 CREATE TABLE IF NOT EXISTS parent_devices(
   email TEXT PRIMARY KEY, device TEXT NOT NULL, created TEXT DEFAULT NOW_TS);
+CREATE TABLE IF NOT EXISTS audit(
+  id ${pk}, at TEXT DEFAULT NOW_TS, actor TEXT, action TEXT NOT NULL, target TEXT, detail TEXT);
 `;
 
 // columns added after the first release: [table, column, type]

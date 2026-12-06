@@ -1,3 +1,15 @@
+
+// "Invite parent": an email (or text to paste in WhatsApp) with the child's progress link and code.
+function inviteText(name, key) {
+  const link = location.origin + "/progress#" + key;
+  return `Hello! ${name} is learning to code with BlockQuest at Freiji Academy.\n\n`
+    + `Follow ${name}'s progress:\n1. Create a parent account at https://freijiacademy.com/account.html (choose "Parent")\n2. Open ${link}\n`
+    + `Progress code: ${key}\nOnce saved, you will get a weekly progress email.\n\n`
+    + `مرحباً! ${name} يتعلم البرمجة مع BlockQuest في أكاديمية فريجي.\n`
+    + `لمتابعة تقدّمه:\n١. أنشئ حساب وليّ أمر على https://freijiacademy.com/account.html (اختر «وليّ أمر»)\n٢. افتح ${link}\n`
+    + `رمز التقدّم: ${key}\nبعد الحفظ تصلك رسالة أسبوعية عن تقدّمه.`;
+}
+const inviteMail = (name, key) => "mailto:?subject=" + encodeURIComponent(`Follow ${name}'s progress in BlockQuest`) + "&body=" + encodeURIComponent(inviteText(name, key));
 // BlockQuest teacher dashboard
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -322,7 +334,7 @@
     const trackName = (t) => (t === "python" ? "Python" : "Blocks");
     $("pane").innerHTML = `<div class="row" style="margin-bottom:12px"><span class="chip">${r.students.length} student entries</span><span class="spacer"></span><button id="refresh" class="btn ghost small">Refresh</button><button id="export" class="btn small">Export CSV</button></div>
       <div class="tablewrap"><table><thead><tr><th>Student</th><th title="Secret picture">🔑</th><th>Track</th><th>Levels</th><th>Quizzes</th><th>Stars</th><th>Gems</th><th>Last active</th><th>Parent code</th><th></th></tr></thead><tbody>
-      ${r.students.map((s) => `<tr><td><a href="#" data-st="${s.id}"><b>${esc(s.name)}</b></a>${s.full ? ' <span class="chip free" title="Full course unlocked">Full</span>' : ""}</td><td style="font-size:20px">${PICS[s.pic] || "–"}</td><td>${trackName(s.track)}</td><td><div class="row" style="flex-wrap:nowrap;gap:8px"><b>${s.levels_done} / ${total(s.track)}</b><div class="bar"><b style="width:${pct(s.levels_done, total(s.track))}%"></b></div></div></td><td>${s.quizzes_passed} / ${quizTotal(s.track)}</td><td>${s.stars} / ${total(s.track) * 3}</td><td>💎 ${s.gems}</td><td class="muted">${esc(s.last_seen)}</td><td><a href="/progress#${esc(s.pkey || "")}" target="_blank" style="font-family:ui-monospace,monospace">${esc(s.pkey || "")}</a></td><td><button class="btn ghost small" data-rm="${s.id}" title="Remove this student's results">✕</button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">No students have joined yet. Share the class code from the Share tab.</td></tr>'}
+      ${r.students.map((s) => `<tr><td><a href="#" data-st="${s.id}"><b>${esc(s.name)}</b></a>${s.full ? ' <span class="chip free" title="Full course unlocked">Full</span>' : ""}</td><td style="font-size:20px">${PICS[s.pic] || "–"}</td><td>${trackName(s.track)}</td><td><div class="row" style="flex-wrap:nowrap;gap:8px"><b>${s.levels_done} / ${total(s.track)}</b><div class="bar"><b style="width:${pct(s.levels_done, total(s.track))}%"></b></div></div></td><td>${s.quizzes_passed} / ${quizTotal(s.track)}</td><td>${s.stars} / ${total(s.track) * 3}</td><td>💎 ${s.gems}</td><td class="muted">${esc(s.last_seen)}</td><td><a href="/progress#${esc(s.pkey || "")}" target="_blank" style="font-family:ui-monospace,monospace">${esc(s.pkey || "")}</a>${s.pkey ? ` <a class="btn ghost small" href="${inviteMail(s.name, s.pkey)}" title="Invite parent by email">✉</a>` : ""}</td><td><button class="btn ghost small" data-rm="${s.id}" title="Remove this student's results">✕</button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">No students have joined yet. Share the class code from the Share tab.</td></tr>'}
       </tbody></table></div>
       <p class="muted" style="margin-top:8px">Click a student's name to see each level, their latest code and their projects.</p>
 `;
@@ -357,7 +369,7 @@
     box.className = "modal";
     box.innerHTML = `<div class="card" style="max-width:820px;width:100%;max-height:88vh;overflow:auto">
       <div class="row"><h2 style="margin:0">${esc(d.name)} <span style="font-size:24px">${PICS[d.pic] || ""}</span></h2><span class="chip">${d.track === "python" ? "Python" : "Blocks"}</span><span class="chip">💎 ${d.gems}</span><span class="spacer"></span><button class="btn ghost small" data-x>Close</button></div>
-      <div class="row" style="margin:10px 0"><button class="btn ghost small" data-reset>Reset secret picture</button><a class="btn ghost small" href="/progress#${esc(d.pkey || "")}" target="_blank">Parent view</a><span id="msg" class="ok"></span></div>
+      <div class="row" style="margin:10px 0"><button class="btn ghost small" data-reset>Reset secret picture</button><a class="btn ghost small" href="/progress#${esc(d.pkey || "")}" target="_blank">Parent view</a>${d.pkey ? `<a class="btn ghost small" href="${inviteMail(d.name, d.pkey)}">✉ Invite parent</a><button class="btn ghost small" data-invcopy>Copy invite</button>` : ""}<span id="msg" class="ok"></span></div>
       ${groups.map((g) => `<h3 style="margin-top:16px">${esc(g.title)}</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Level</th><th>Stars</th><th>Runs</th><th>Failed runs</th><th>Latest code</th></tr></thead><tbody>
         ${g.list.map((l) => { const p = d.levels[l.id]; return `<tr><td>${levelNo(l, g.track)}</td><td>${esc(l.title)}</td><td style="color:var(--yellow)">${p?.stars ? "★".repeat(p.stars) : "–"}</td><td>${p?.runs || "–"}</td><td>${p?.fails ? (p.fails >= 5 && !p.stars ? `<b class="error">${p.fails} ⚠️</b>` : p.fails) : "–"}</td>
           <td>${p?.code ? `<details><summary>Show</summary><pre class="codebox">${esc(p.code)}</pre></details>` : '<span class="muted">–</span>'}</td></tr>`; }).join("")}</tbody></table></div>`).join("")}
@@ -367,6 +379,11 @@
     const close = () => box.remove();
     box.querySelector("[data-x]").addEventListener("click", close);
     box.addEventListener("click", (e) => { if (e.target === box) close(); });
+    const inv = box.querySelector("[data-invcopy]");
+    if (inv) inv.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(inviteText(d.name, d.pkey)); box.querySelector("#msg").textContent = "Invite copied. Paste it in WhatsApp or an email."; }
+      catch { prompt("Copy this invite:", inviteText(d.name, d.pkey)); }
+    });
     box.querySelector("[data-reset]").addEventListener("click", async () => {
       if (!confirm(`Reset ${d.name}'s secret picture? They will choose a new one next time they join.`)) return;
       await api("POST", `/api/students/${id}/reset-picture`); box.querySelector("#msg").textContent = "Done. They will choose a new picture next time.";

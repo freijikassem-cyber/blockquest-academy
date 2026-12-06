@@ -122,6 +122,11 @@ function limited(key, max, windowMs) {
   return arr.length > max;
 }
 
+// ---------- audit list (who unlocked, reset, approved or removed what) ----------
+async function audit(actor, action, target, detail) {
+  try { await run("INSERT INTO audit(actor,action,target,detail) VALUES(?,?,?,?)", String(actor || "").slice(0, 200), action, String(target ?? "").slice(0, 200), detail ? JSON.stringify(detail) : null); } catch { /* never block the action */ }
+}
+
 // ---------- Freiji Academy sign-in (freijiacademy.com accounts, Supabase) ----------
 // The page gets the visitor's Supabase access token from freijiacademy.com/bq-bridge.html (same site) and
 // sends it here; the server asks Supabase who it belongs to. The token itself is never stored.
@@ -177,12 +182,14 @@ async function academySession(u, res) {
   let t = await get("SELECT * FROM teachers WHERE email=?", u.email);
   if (!t) {
     const salt = crypto.randomBytes(16).toString("hex");
-    const status = isOwner(u.email) || DEV || u.role === "teacher" ? "approved" : "pending";
+    // auto-approved: the owner, and test teachers made by the academy admin (fa_role). Others wait for approval
+    // in the Freiji Academy admin (Approvals) or the BlockQuest owner panel.
+    const status = isOwner(u.email) || DEV || (u.trusted && u.role === "teacher") ? "approved" : "pending";
     // no BlockQuest password: this account signs in through Freiji Academy only (a random one is stored)
     t = await get("INSERT INTO teachers(name,email,pass_hash,salt,status) VALUES(?,?,?,?,?) RETURNING *", u.name, u.email, hashPw(newToken(), salt), salt, status);
   }
   // a test teacher made by the academy admin is approved automatically (not if the owner blocked them)
-  if (u.role === "teacher" && t.status === "pending") { await run("UPDATE teachers SET status='approved' WHERE id=?", t.id); t.status = "approved"; }
+  if (u.trusted && u.role === "teacher" && t.status === "pending") { await run("UPDATE teachers SET status='approved' WHERE id=?", t.id); t.status = "approved"; }
   await run("UPDATE teachers SET courses=? WHERE id=?", JSON.stringify(await academyCourses(u.token)), t.id);
   const token = newToken();
   await run("INSERT INTO sessions(token,teacher_id) VALUES(?,?)", token, t.id);
@@ -235,6 +242,7 @@ app.post("/api/admin/parent-reset", auth, ownerOnly, async (req, res) => {
   const dev = await get("SELECT COUNT(*) AS n FROM parent_devices WHERE email=?", email);
   await run("DELETE FROM parent_kids WHERE email=?", email);
   await run("DELETE FROM parent_devices WHERE email=?", email);
+  await audit(req.teacher.email, "parent account reset", email, { children: kids.n, devices: dev.n });
   res.json({ ok: true, children: kids.n, devices: dev.n });
 });
 
@@ -284,9 +292,65 @@ app.get("/api/admin/teachers", auth, ownerOnly, async (req, res) => {
 app.post("/api/admin/teachers/:tid", auth, ownerOnly, async (req, res) => {
   const status = ["approved", "pending", "blocked"].includes(req.body.status) ? req.body.status : null;
   if (!status) return res.status(400).json({ error: "Bad status." });
-  await run("UPDATE teachers SET status=? WHERE id=?", status, Number(req.params.tid));
-  if (status !== "approved") await run("DELETE FROM sessions WHERE teacher_id=?", Number(req.params.tid));
+  await setTeacherStatus(req.teacher.email, Number(req.params.tid), status);
   res.json({ ok: true });
+});
+
+async function setTeacherStatus(actor, tid, status) {
+  const t = await get("SELECT email, status FROM teachers WHERE id=?", tid);
+  if (!t) return false;
+  await run("UPDATE teachers SET status=? WHERE id=?", status, tid);
+  if (status !== "approved") await run("DELETE FROM sessions WHERE teacher_id=?", tid);
+  if (t.status !== status) await audit(actor, `teacher ${status}`, t.email, { from: t.status });
+  return true;
+}
+
+// ---------- Freiji Academy admin panel (freijiacademy.com/admin.html → Approvals, Audit log) ----------
+// Called from the site with the admin's own Freiji Academy token (no BlockQuest cookie). Allowed for
+// OWNER_EMAILS or anyone the academy says is an admin (rpc is_admin).
+const SITE_ORIGIN = /^(https:\/\/(www\.)?freijiacademy\.com|https:\/\/freiji-academy-source\.freiji-kassem\.workers\.dev|http:\/\/(localhost|127\.0\.0\.1):\d+)$/;
+app.use("/api/site-admin", (req, res, next) => {
+  const o = String(req.headers.origin || "");
+  if (SITE_ORIGIN.test(o)) {
+    res.setHeader("Access-Control-Allow-Origin", o);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+  if (req.method === "OPTIONS") return res.status(204).end();
+  next();
+});
+async function siteAdmin(req, res, next) {
+  if (limited("sadm:" + req.ip, 60, 60000)) return res.status(429).json({ error: "Too many requests. Wait a minute." });
+  const u = await academyUser(bearer(req));
+  if (!u) return res.status(401).json({ error: "Sign in on freijiacademy.com first." });
+  let ok = isOwner(u.email);
+  if (!ok) {
+    try {
+      const r = await fetch(ACADEMY_URL + "/rest/v1/rpc/is_admin", { method: "POST", headers: { apikey: ACADEMY_KEY, Authorization: "Bearer " + u.token, "Content-Type": "application/json" }, body: "{}" });
+      ok = r.ok && (await r.json()) === true;
+    } catch { /* not admin */ }
+  }
+  if (!ok) return res.status(403).json({ error: "Only Freiji Academy admins can do this." });
+  req.admin = u;
+  next();
+}
+app.get("/api/site-admin/teachers", siteAdmin, async (req, res) => {
+  res.json(await all(`SELECT t.id, t.name, t.email, t.status, t.created, (SELECT COUNT(*) FROM banks WHERE teacher_id=t.id) AS classes FROM teachers t ORDER BY t.status='pending' DESC, t.id DESC`));
+});
+app.post("/api/site-admin/teachers/:tid", siteAdmin, async (req, res) => {
+  const status = ["approved", "pending", "blocked"].includes(req.body.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ error: "Bad status." });
+  if (!await setTeacherStatus(req.admin.email, Number(req.params.tid), status)) return res.status(404).json({ error: "Teacher not found." });
+  res.json({ ok: true });
+});
+app.get("/api/site-admin/audit", siteAdmin, async (req, res) => {
+  res.json(await all("SELECT id, at, actor, action, target, detail FROM audit ORDER BY id DESC LIMIT 300"));
+});
+// who would get the weekly progress email (nothing is sent)
+app.get("/api/site-admin/weekly", siteAdmin, async (req, res) => {
+  res.json({ email: !!process.env.RESEND_API_KEY, list: (await weeklyReports()).map((r) => ({ to: r.to, child: r.child, week: r.week, done: r.done })) });
 });
 
 // owner: unlock the full course for one student after payment, found by their progress code
@@ -303,6 +367,7 @@ app.get("/api/admin/student", auth, ownerOnly, async (req, res) => { const f = a
 app.post("/api/admin/student", auth, ownerOnly, async (req, res) => {
   const f = await byKey(req, res); if (!f) return;
   await run("UPDATE students SET full=? WHERE pkey=?", req.body.full ? 1 : 0, f.key);
+  await audit(req.teacher.email, req.body.full ? "full course unlocked" : "full course locked", `${f.rows[0].name} (${f.key})`);
   const again = await byKey(req, res); if (again) res.json(keyInfo(again));
 });
 
@@ -483,12 +548,14 @@ app.get("/api/students/:sid", approved, async (req, res) => {
 app.post("/api/students/:sid/reset-picture", approved, async (req, res) => {
   const s = await ownStudent(req, res); if (!s) return;
   await run("UPDATE students SET pic=NULL WHERE bank_id=? AND lower(name)=lower(?)", s.bank_id, s.name);
+  await audit(req.teacher.email, "secret picture reset", s.name);
   res.json({ ok: true });
 });
 app.delete("/api/students/:sid", approved, async (req, res) => {
-  const row = await get("SELECT s.id FROM students s JOIN banks b ON b.id=s.bank_id WHERE s.id=? AND b.teacher_id=?", Number(req.params.sid), req.teacher.id);
+  const row = await get("SELECT s.id, s.name, b.title FROM students s JOIN banks b ON b.id=s.bank_id WHERE s.id=? AND b.teacher_id=?", Number(req.params.sid), req.teacher.id);
   if (!row) return res.status(404).json({ error: "Student not found." });
   await run("DELETE FROM students WHERE id=?", row.id);
+  await audit(req.teacher.email, "student results removed", row.name, { class: row.title });
   res.json({ ok: true });
 });
 
@@ -655,6 +722,59 @@ app.get("/api/progress", async (req, res) => {
   }
   res.json({ name: rows[0].name, full: rows.some((r) => r.full), bankTitle: bank.title, grade: bank.grade, teacher: teacher?.name || "", lastSeen: last, answered, correct, tracks });
 });
+
+// ---------- weekly progress email to parents (Cloudflare cron, see wrangler.toml) ----------
+// Every parent account that follows a child (parent_kids) gets one email a week. Needs RESEND_API_KEY.
+const BQ_SITE = "https://blockquest.freijiacademy.com";
+const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function weeklyReports() {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19).replace("T", " ");
+  const out = [];
+  for (const k of await all("SELECT email, pkey FROM parent_kids")) {
+    const studs = await all("SELECT id, name, last_seen FROM students WHERE pkey=?", k.pkey);
+    if (!studs.length) continue;
+    let done = 0, week = 0, stars = 0, last = "";
+    for (const s of studs) {
+      const a = await get("SELECT COUNT(*) AS n, COALESCE(SUM(stars),0) AS st, COALESCE(SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END),0) AS w FROM progress WHERE student_id=? AND stars>0", since, s.id);
+      done += a.n; stars += a.st; week += a.w;
+      if ((s.last_seen || "") > last) last = s.last_seen;
+    }
+    out.push({ to: k.email, key: k.pkey, child: studs[0].name, done, week, stars, last });
+  }
+  return out;
+}
+function weeklyEmail(r) {
+  const n = escH(r.child), link = `${BQ_SITE}/progress#${r.key}`;
+  const line = r.week ? `<b>${n}</b> finished <b>${r.week}</b> level${r.week === 1 ? "" : "s"} this week.` : `<b>${n}</b> didn't play this week. A few minutes of practice keeps the skills fresh!`;
+  const lineAr = r.week ? `أنهى <b>${n}</b> هذا الأسبوع <b>${r.week}</b> من المستويات.` : `لم يلعب <b>${n}</b> هذا الأسبوع. دقائق قليلة من التدريب تحافظ على مهاراته!`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#0f172a;line-height:1.6">
+  <h2 style="color:#1e3a8a">BlockQuest · Freiji Academy</h2>
+  <div dir="rtl" style="text-align:right"><p>${lineAr}</p><p>المجموع: ${r.done} مستوى مكتمل · ${r.stars} ⭐</p></div>
+  <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0">
+  <p>${line}</p><p>Total: ${r.done} levels finished · ${r.stars} ⭐${r.last ? ` · last played ${escH(r.last.slice(0, 10))}` : ""}</p>
+  <p style="margin:22px 0"><a href="${link}" style="background:#2563eb;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700;display:inline-block">See the full report · التقرير الكامل</a></p>
+  <p style="color:#64748b;font-size:13px">You get this weekly because your Freiji Academy parent account follows ${n}. To stop it, reply to this email.<br><span dir="rtl">تصلك هذه الرسالة أسبوعياً لأن حساب وليّ الأمر يتابع ${n}. لإيقافها، رُدّ على هذه الرسالة.</span></p></div>`;
+  return { html, text: `${r.child}: ${r.week} levels this week, ${r.done} in total. Report: ${link}` };
+}
+export async function weeklyParentEmails() {
+  await initDb();
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { sent: 0, skipped: "no RESEND_API_KEY" };
+  let sent = 0, failed = 0;
+  for (const r of await weeklyReports()) {
+    const { html, text } = weeklyEmail(r);
+    try {
+      const m = await fetch("https://api.resend.com/emails", {
+        method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: process.env.MAIL_FROM || "BlockQuest · Freiji Academy <noreply@freijiacademy.com>", reply_to: "info@freijiacademy.com",
+          to: [r.to], subject: `${r.child}'s week in BlockQuest · أسبوع ${r.child} في BlockQuest`, html, text }),
+      });
+      if (m.ok) sent++; else failed++;
+    } catch { failed++; }
+  }
+  await audit("system", "weekly parent emails", `${sent} sent`, failed ? { failed } : null);
+  return { sent, failed };
+}
 
 // ---------- health check (also keeps the free database from pausing: a scheduled job calls it) ----------
 app.get("/api/health", async (req, res) => {

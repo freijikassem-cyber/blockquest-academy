@@ -24,3 +24,7 @@ database_id = "f209bc37-0003-41ad-a216-027a75c3b463"
 
 [observability]
 enabled = true
+
+# Weekly progress email to parents: Fridays 14:00 UTC (17:00 Beirut). Needs the RESEND_API_KEY secret.
+[triggers]
+crons = ["0 14 * * 5"]
