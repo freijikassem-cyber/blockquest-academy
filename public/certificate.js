@@ -31,7 +31,7 @@
       <div class="meta">
         <div>${esc(T("certClass"))}<b dir="auto">${esc(data.bankTitle)}</b>${data.teacher ? `<span class="muted-dark">${esc(T("certTeacher"))}: ${esc(data.teacher)}</span>` : ""}</div>
         <div>${esc(T("certDate"))}<b dir="ltr">${esc(date)}</b></div>
-        <div class="sign"><img src="/signature.png" alt="" onerror="this.remove()"><span class="sig-script">Kassem Freiji</span><span class="sig-line"></span><b>Kassem Freiji</b><span class="muted-dark">${esc(T("certSigned"))} · BlockQuest Academy</span></div>
+        <div class="sign"><img src="/signature.png" alt="" onerror="this.remove()"><span class="sig-script">Kassem Freiji</span><span class="sig-line"></span><b>Kassem Freiji</b><span class="muted-dark">${esc(T("certSigned"))} · Code with Minecraft</span></div>
       </div>
       <p style="margin-top:22px;font-size:12px;color:#6b7290" dir="ltr">${esc(T("certNo"))} ${esc(no)} · ${esc(T("certVerify"))} ${esc(url)}</p></div>`;
     // if a real signature image exists, it replaces the script-font signature

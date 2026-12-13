@@ -2,14 +2,14 @@
 // "Invite parent": an email (or text to paste in WhatsApp) with the child's progress link and code.
 function inviteText(name, key) {
   const link = location.origin + "/progress#" + key;
-  return `Hello! ${name} is learning to code with BlockQuest at Freiji Academy.\n\n`
+  return `Hello! ${name} is learning to code with Code with Minecraft at Freiji Academy.\n\n`
     + `Follow ${name}'s progress:\n1. Create a parent account at https://freijiacademy.com/account.html (choose "Parent")\n2. Open ${link}\n`
     + `Progress code: ${key}\nOnce saved, you will get a weekly progress email.\n\n`
-    + `مرحباً! ${name} يتعلم البرمجة مع BlockQuest في أكاديمية فريجي.\n`
+    + `مرحباً! ${name} يتعلم البرمجة مع برمج مع ماينكرافت في أكاديمية فريجي.\n`
     + `لمتابعة تقدّمه:\n١. أنشئ حساب وليّ أمر على https://freijiacademy.com/account.html (اختر «وليّ أمر»)\n٢. افتح ${link}\n`
     + `رمز التقدّم: ${key}\nبعد الحفظ تصلك رسالة أسبوعية عن تقدّمه.`;
 }
-const inviteMail = (name, key) => "mailto:?subject=" + encodeURIComponent(`Follow ${name}'s progress in BlockQuest`) + "&body=" + encodeURIComponent(inviteText(name, key));
+const inviteMail = (name, key) => "mailto:?subject=" + encodeURIComponent(`Follow ${name}'s progress in Code with Minecraft`) + "&body=" + encodeURIComponent(inviteText(name, key));
 // BlockQuest teacher dashboard
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -302,7 +302,7 @@ const inviteMail = (name, key) => "mailto:?subject=" + encodeURIComponent(`Follo
   function paneShare() {
     const C = window.COURSES.find((c) => c.n === bank.course) || window.COURSES[1];
     const link = `${location.origin}${C.path}?code=${bank.code}`;
-    const gc = `https://classroom.google.com/share?url=${encodeURIComponent(link)}&title=${encodeURIComponent("BlockQuest Academy · " + bank.title)}&body=${encodeURIComponent("Class code: " + bank.code)}`;
+    const gc = `https://classroom.google.com/share?url=${encodeURIComponent(link)}&title=${encodeURIComponent("Code with Minecraft · " + bank.title)}&body=${encodeURIComponent("Class code: " + bank.code)}`;
     $("pane").innerHTML = `<p>Students open the play page and type this class code and their name. The first time, they choose a <b>secret picture</b> (no typing needed), and they tap the same picture every time they come back. If a student forgets it, reset it from their page in the Grade report.</p>
       <p><b>Course:</b> ${esc(C.name.en)} (Grades ${esc(C.grades)}, ${C.track === "python" ? "Python" : "Blocks"}). Students with this code can only open this grade level's course. For another grade level, create a separate class.</p>
       <div class="code-big">${esc(bank.code)}</div>

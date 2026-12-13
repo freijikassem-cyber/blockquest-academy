@@ -748,7 +748,7 @@ function weeklyEmail(r) {
   const line = r.week ? `<b>${n}</b> finished <b>${r.week}</b> level${r.week === 1 ? "" : "s"} this week.` : `<b>${n}</b> didn't play this week. A few minutes of practice keeps the skills fresh!`;
   const lineAr = r.week ? `أنهى <b>${n}</b> هذا الأسبوع <b>${r.week}</b> من المستويات.` : `لم يلعب <b>${n}</b> هذا الأسبوع. دقائق قليلة من التدريب تحافظ على مهاراته!`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#0f172a;line-height:1.6">
-  <h2 style="color:#1e3a8a">BlockQuest · Freiji Academy</h2>
+  <h2 style="color:#1e3a8a">Code with Minecraft · Freiji Academy</h2>
   <div dir="rtl" style="text-align:right"><p>${lineAr}</p><p>المجموع: ${r.done} مستوى مكتمل · ${r.stars} ⭐</p></div>
   <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0">
   <p>${line}</p><p>Total: ${r.done} levels finished · ${r.stars} ⭐${r.last ? ` · last played ${escH(r.last.slice(0, 10))}` : ""}</p>
@@ -766,8 +766,8 @@ export async function weeklyParentEmails() {
     try {
       const m = await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: process.env.MAIL_FROM || "BlockQuest · Freiji Academy <noreply@freijiacademy.com>", reply_to: "info@freijiacademy.com",
-          to: [r.to], subject: `${r.child}'s week in BlockQuest · أسبوع ${r.child} في BlockQuest`, html, text }),
+        body: JSON.stringify({ from: process.env.MAIL_FROM || "Code with Minecraft · Freiji Academy <noreply@freijiacademy.com>", reply_to: "info@freijiacademy.com",
+          to: [r.to], subject: `${r.child}'s week in Code with Minecraft · أسبوع ${r.child} في برمج مع ماينكرافت`, html, text }),
       });
       if (m.ok) sent++; else failed++;
     } catch { failed++; }
